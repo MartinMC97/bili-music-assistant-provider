@@ -132,7 +132,7 @@ jobs:
             -e DEV_DEPS="$DEV_DEPS" \
             --entrypoint sh \
             "ghcr.io/music-assistant/server:${VERSION}" \
-            -c "/app/venv/bin/uv pip install -q --python /app/venv/bin/python \$DEV_DEPS segno==1.6.6 && /app/venv/bin/python -m pytest -q && /app/venv/bin/ruff check provider tests"
+            -c "/app/venv/bin/uv pip install -q --python /app/venv/bin/python \$DEV_DEPS segno==1.6.6 && /app/venv/bin/python -m pytest -q && /app/venv/bin/ruff check providers tests"
 
       - name: Log in to GHCR
         uses: docker/login-action@v3

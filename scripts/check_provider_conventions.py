@@ -5,7 +5,7 @@ Local mirrors of the provider convention checks music-assistant/server runs.
 The upstream repository enforces these through its own ``scripts/`` pre-commit hooks
 (``check_method_order``, ``check_translatable_labels``, ``check_config_entries`` and
 ``check_manifests``/``check_provider_icons``).  This repository has a different layout
-(``provider/bilibili`` instead of ``music_assistant/providers/bilibili``), so the rules
+(``providers/bilibili`` instead of ``music_assistant/providers/bilibili``), so the rules
 are re-implemented here on top of the same AST checks:
 
 1. class method order      — public/dunder methods before private ones;
@@ -35,7 +35,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROVIDERS_ROOT = REPO_ROOT / "provider"
+PROVIDERS_ROOT = REPO_ROOT / "providers"
 
 #: Media-item constructors whose ``name`` is a UI label that must carry a translation key.
 TRANSLATABLE_CONSTRUCTORS = frozenset({"BrowseFolder", "RecommendationFolder"})

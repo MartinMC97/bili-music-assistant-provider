@@ -3,7 +3,7 @@
 #
 #   ./scripts/install_docker.sh [container-name] [--no-segno] [--force]
 #
-# This copies provider/bilibili into the container's provider directory and
+# This copies providers/bilibili into the container's provider directory and
 # restarts the container. It is intentionally the "quick test" path: a
 # `docker compose up --force-recreate` or an image update will drop the copy.
 # For a persistent install use docker/Dockerfile or a bind mount (docs/INSTALL.md).
@@ -51,7 +51,7 @@ if docker exec "$CONTAINER" sh -c "test -e '$TARGET'"; then
   docker exec "$CONTAINER" sh -c "rm -rf '$TARGET'"
 fi
 
-docker cp provider/bilibili "$CONTAINER:$TARGET"
+docker cp providers/bilibili "$CONTAINER:$TARGET"
 
 if [ "$WITH_SEGNO" -eq 1 ]; then
   if docker exec "$CONTAINER" sh -c "test -x /app/venv/bin/uv"; then

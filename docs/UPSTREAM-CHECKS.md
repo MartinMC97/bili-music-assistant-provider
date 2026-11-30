@@ -9,10 +9,10 @@
 |---|---|---|
 | `ruff check`（`select=["ALL"]` + D213、line 100、py314、pydocstyle、mccabe、pylint、isort） | ruff 0.15.22（官方 pin） | ✅ 0 findings |
 | `ruff format --check` | 同上 | ✅ 全绿 |
-| `mypy` strict（`disallow_untyped_defs` 等，`files = provider/bilibili + tests`） | mypy 2.3.0（官方 pin） | ✅ 0 errors |
+| `mypy` strict（`disallow_untyped_defs` 等，`files = providers/bilibili + tests`） | mypy 2.3.0（官方 pin） | ✅ 0 errors |
 | `codespell` | 2.4.3（官方 pin） | ✅ 全绿 |
 | provider conventions（本地复刻官方 4 个脚本，见下） | `scripts/check_provider_conventions.py` | ✅ 全绿 |
-| `pytest`（离线，`tests/providers/bilibili/`） | pytest + pytest-asyncio | ✅ 224 passed, 1 skipped |
+| `pytest`（离线，`tests/providers/bilibili/`） | pytest + pytest-asyncio | ✅ 234 passed, 1 skipped |
 
 `provider conventions` 复刻了官方 pre-commit 里的四条规则：
 
@@ -44,15 +44,17 @@ config entry / 选项 / setup flow 条目 / browse+recommendation 文件夹，
 本地跑法：
 
 ```bash
-ruff check provider tests
-ruff format --check provider tests
+ruff check providers tests
+ruff format --check providers tests
 python -m mypy
-codespell provider tests scripts docs README.md README.zh-CN.md
+codespell providers tests scripts docs README.md README.zh-CN.md
 python scripts/check_provider_conventions.py
 python -m pytest -q
 ```
 
 CI（`.github/workflows/ci.yml`）在 `ghcr.io/music-assistant/server:2.10.11` 里执行同样的命令；
+`tests (MA 2.11 beta)` job 在 2.11 beta 镜像里再跑一遍，`catalog` job 调用社区目录的
+`check-provider.yml`（manifest、requirements、load 检查），见 [MARKETPLACE.md](MARKETPLACE.md)。
 `.pre-commit-config.yaml` 提供本地 pre-commit 钩子。
 
 ## 测试布局

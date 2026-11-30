@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from bilibili.client import BilibiliClient
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-STRINGS_PATH = REPO_ROOT / "provider" / "bilibili" / "strings.json"
-MANIFEST_PATH = REPO_ROOT / "provider" / "bilibili" / "manifest.json"
+STRINGS_PATH = REPO_ROOT / "providers" / "bilibili" / "strings.json"
+MANIFEST_PATH = REPO_ROOT / "providers" / "bilibili" / "manifest.json"
 
 
 def load_strings() -> dict[str, Any]:

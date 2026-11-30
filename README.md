@@ -41,21 +41,36 @@ please follow Bilibili's terms of service.
 
 | Component | Requirement |
 |---|---|
-| Music Assistant | 2.10.7 or newer; built and tested against the current stable release (2.10.13) |
+| Music Assistant | 2.10.7 or newer; tested on the 2.10 stable line (2.10.14) and on the 2.11 beta line |
 | `music-assistant-models` | 1.1.205 or newer (bundled with Music Assistant) |
 | Development | Python 3.14 and Docker (the dev container provides Music Assistant and ffmpeg) |
 
-Music Assistant is currently on the 2.10 stable line; 2.11 is still in beta upstream and has not
-been validated with this provider yet.
+Music Assistant is currently on the 2.10 stable line. The provider also passes its tests on the
+2.11 beta line, which adds the Marketplace described below.
 
 The provider is not a PyPI package. Music Assistant only discovers providers that live in
-`music_assistant/providers/<domain>/`, so installing it means copying `provider/bilibili` into the
+`music_assistant/providers/<domain>/`, so installing it means copying `providers/bilibili` into the
 Music Assistant package (or using one of the images below).
 
 ## Installation
 
 A complete step-by-step guide is in **[docs/INSTALL.md](docs/INSTALL.md)** (currently Chinese
 only). The short version:
+
+### From the Marketplace (Music Assistant 2.11+)
+
+Music Assistant 2.11 adds a **Marketplace** with a community catalog. The provider is prepared
+for that catalog (see **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)**). Once it is listed, an
+administrator can enable the community catalog there and install **Bilibili** directly, without
+building an image or copying files into the server package: Music Assistant downloads the
+provider release from GitHub, installs its requirements in a folder of its own and keeps it
+updated.
+
+The community catalog is opt-in. Open **Settings → Marketplace**, enable the community catalog
+and accept that its entries are checked against the rules but not tested or supported by the
+Music Assistant team. **Bilibili** then appears with a **Community** badge (and an **Alpha**
+stage badge); add it like any other music source. Marketplace installs need Music Assistant 2.11
+or newer — 2.10 has no Marketplace, so use one of the options below there.
 
 ### Option A — use the prebuilt image (recommended)
 
@@ -96,11 +111,11 @@ docker run -d --name music-assistant \
   ghcr.io/martinmc97/music-assistant:latest
 ```
 
-- The image already contains `provider/bilibili` and `segno` (needed for QR login); nothing has to
+- The image already contains `providers/bilibili` and `segno` (needed for QR login); nothing has to
   be installed after start-up.
 - `latest` follows the newest upstream Music Assistant stable release. To pin a build, use a tag
-  such as `2.10.13-bili-<7-character commit>`, for example
-  `ghcr.io/martinmc97/music-assistant:2.10.13-bili-11079f7`.
+  such as `2.10.14-bili-<7-character commit>`, for example
+  `ghcr.io/martinmc97/music-assistant:2.10.14-bili-dec1137`.
 - Pick an architecture explicitly with `docker pull --platform linux/arm64 ...` if needed.
 - On Synology/QNAP, put the image reference into Container Manager and map `/data` the same way.
 
@@ -111,11 +126,11 @@ git clone https://github.com/MartinMC97/bili-music-assistant-provider.git bilibi
 cd bilibili-ma-provider
 
 # MA_VERSION selects the upstream base image; use the version your instance runs.
-docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.13 \
-  -t music-assistant:2.10.13-bili .
+docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.14 \
+  -t music-assistant:2.10.14-bili .
 ```
 
-Then replace the `image:` of your existing service with `music-assistant:2.10.13-bili` and keep
+Then replace the `image:` of your existing service with `music-assistant:2.10.14-bili` and keep
 the rest of the configuration. The Dockerfile copies the provider into Music Assistant's provider
 directory, installs `segno==1.6.6`, and keeps the official entrypoint.
 
@@ -141,7 +156,7 @@ is re-created or the image is updated, so use Option A or B for a persistent ins
 ```
 
 Run this with the Python interpreter of the Music Assistant environment. The script copies
-`provider/bilibili` into that interpreter's `music_assistant/providers` directory and never
+`providers/bilibili` into that interpreter's `music_assistant/providers` directory and never
 downloads anything. Music Assistant upgrades overwrite the package directory, so re-run the
 script afterwards.
 
@@ -217,10 +232,9 @@ ghcr.io/martinmc97/music-assistant
 ```
 
 - Platforms: `linux/amd64`, `linux/arm64`; the package is public.
-- Tags: `2.10.13-bili-<7-character commit>` (pinned Music Assistant version + provider build),
-  `latest`, `main` and `sha-<sha>`. Git tags `v*` also produce semver tags (`0.1.0`, `0.1`).
-- [`docker-publish.yml`](.github/workflows/docker-publish.yml) builds on every push to `main` and
-  on `v*` tags. It resolves the newest upstream Music Assistant stable release by default; a
+- Tags: `2.10.14-bili-<7-character commit>` (pinned Music Assistant version + provider build),
+  `latest`, `main` and `sha-<sha>`.
+- [`docker-publish.yml`](.github/workflows/docker-publish.yml) builds on every push to `main`. It resolves the newest upstream Music Assistant stable release by default; a
   manual run can request a specific version, and the repository variable `MA_VERSION` is only a
   fallback when the GitHub API is unreachable.
 - [`upstream-stable.yml`](.github/workflows/upstream-stable.yml) runs every six hours. When a new
@@ -231,7 +245,7 @@ ghcr.io/martinmc97/music-assistant
 Pinning the current stable build:
 
 ```bash
-docker pull ghcr.io/martinmc97/music-assistant:2.10.13-bili-11079f7
+docker pull ghcr.io/martinmc97/music-assistant:2.10.14-bili-dec1137
 ```
 
 ## Known limitations
@@ -253,7 +267,7 @@ docker pull ghcr.io/martinmc97/music-assistant:2.10.13-bili-11079f7
 ## Repository layout
 
 ```text
-provider/bilibili/   # the provider itself (Music Assistant domain: bilibili)
+providers/bilibili/   # the provider itself (Music Assistant domain: bilibili)
 tests/               # unit tests and recorded API fixtures
 docker/              # isolated dev server and image build
 scripts/             # development, installation and live E2E helpers
@@ -284,10 +298,10 @@ update it if you change the base image.
 Run the same checks as upstream (tool versions are pinned in `pyproject.toml`):
 
 ```bash
-docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff check provider tests
-docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff format --check provider tests
+docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff check providers tests
+docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff format --check providers tests
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python -m mypy
-docker exec -w /workspace bilibili-ma-dev /app/venv/bin/codespell provider tests scripts docs README.md README.zh-CN.md
+docker exec -w /workspace bilibili-ma-dev /app/venv/bin/codespell providers tests scripts docs README.md README.zh-CN.md
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python scripts/check_provider_conventions.py
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python -m pytest -q
 ```

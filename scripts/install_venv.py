@@ -5,7 +5,7 @@ Run this with the Python interpreter of the Music Assistant environment, e.g.:
 
     /path/to/ma-venv/bin/python scripts/install_venv.py
 
-The script never downloads anything. It copies ``provider/bilibili`` into the
+The script never downloads anything. It copies ``providers/bilibili`` into the
 ``music_assistant/providers`` directory of the interpreter that runs it, so it
 also works for source checkouts and virtualenv installations.
 
@@ -22,7 +22,7 @@ import shutil
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-DEFAULT_SOURCE = REPO_ROOT / "provider" / "bilibili"
+DEFAULT_SOURCE = REPO_ROOT / "providers" / "bilibili"
 
 
 def find_music_assistant_package() -> pathlib.Path:
@@ -43,7 +43,7 @@ def main() -> int:
         "--source",
         type=pathlib.Path,
         default=DEFAULT_SOURCE,
-        help="provider source directory (default: provider/bilibili)",
+        help="provider source directory (default: providers/bilibili)",
     )
     parser.add_argument(
         "--force",

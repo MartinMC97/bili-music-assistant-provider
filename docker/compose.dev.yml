@@ -1,6 +1,6 @@
 services:
   music-assistant:
-    image: ghcr.io/music-assistant/server:2.10.8
+    image: ghcr.io/music-assistant/server:2.10.14
     container_name: bilibili-ma-dev
     restart: unless-stopped
     ports:
@@ -10,6 +10,6 @@ services:
       LOG_LEVEL: debug
       PYTHONDONTWRITEBYTECODE: "1"
     volumes:
-      - ../provider/bilibili:/app/venv/lib/python3.14/site-packages/music_assistant/providers/bilibili:ro
+      - ../providers/bilibili:/app/venv/lib/python3.14/site-packages/music_assistant/providers/bilibili:ro
       - ../.dev-data:/data
       - ../:/workspace

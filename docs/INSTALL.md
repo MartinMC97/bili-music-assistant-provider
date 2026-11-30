@@ -2,8 +2,8 @@
 
 本文面向「拿到这个 repo、想装到自己 MA 实例」的用户。
 
-> 适用版本：**Music Assistant 2.10.7 / 2.10.8**（`music-assistant-models==1.1.205`，Python 3.14）。
-> 2.11 目前只有 beta/dev，未做验证；更老的版本没有 `StreamDetails.extra_input_args`，会加载失败。
+> 适用版本：**Music Assistant 2.10.7+**（当前 stable 2.10.14；2.11 beta 也已验证，2.11 起可参考 [README](../README.md) 的 Marketplace 安装方式）。
+> 更老的版本没有 `StreamDetails.extra_input_args`，会加载失败。
 > 只支持流式播放：不下载、不落盘、不绕过会员/付费内容。请遵守 B 站服务条款，仅个人使用。
 
 ---
@@ -18,9 +18,17 @@
 | HA Container + 独立 MA 容器 | MA 是单独 Docker 容器 | ✅ 按 Docker 处理 |
 
 MA 发现 provider 的规则是：**只扫描 `music_assistant/providers/<domain>/manifest.json`**。
-所以「装 provider」本质上是把 `provider/bilibili/` 这个目录放进 MA 包目录，然后重启 MA。
+所以「装 provider」本质上是把 `providers/bilibili/` 这个目录放进 MA 包目录，然后重启 MA。
 
 > 不要用 `pip install` 装这个 repo——它还不是 PyPI 包，MA 也不会从 site-packages 顶层发现 provider。
+
+---
+
+## 方式 0：Marketplace（Music Assistant 2.11+）
+
+本 provider 已按 Music Assistant 2.11 的 community catalog（社区目录）要求准备好；收录后，可以在 **设置 → Marketplace** 里直接安装：管理员启用社区目录并确认「条目按规则检查，但官方不测试、不提供支持、风险自担」后，搜索 **Bilibili** 并添加即可。MA 会从 GitHub release 下载 provider、把 requirements 装到独立目录，不需要自建镜像，也不需要手动复制目录。
+
+2.10 及更早版本没有 Marketplace，请按下面的方式 A/B/C/D 安装。
 
 ---
 
@@ -34,7 +42,7 @@ MA 发现 provider 的规则是：**只扫描 `music_assistant/providers/<domain
 docker pull ghcr.io/martinmc97/music-assistant:latest
 ```
 
-标签：`2.10.8-bili-<commit>`（MA 2.10.8 + 某次 provider 构建，commit 为 7 位短 id）、`latest`（main 最新）、`main`、`sha-<commit>`；打 `v0.1.0` tag 时会生成 `0.1.0` / `0.1`。
+标签：`2.10.14-bili-<commit>`（MA 2.10.14 + 某次 provider 构建，commit 为 7 位短 id）、`latest`（main 最新）、`main`、`sha-<commit>`。
 
 部署时把现有 compose 的 `image:` 换成该地址即可，其余配置不变：
 
@@ -63,10 +71,10 @@ docker compose up -d
 git clone https://github.com/MartinMC97/bili-music-assistant-provider.git bilibili-ma-provider
 cd bilibili-ma-provider
 
-# 默认基于 2.10.8；如果自己的 MA 是 2.10.7，把 build-arg 改成 2.10.7
+# 默认基于 2.10.14；如果自己的 MA 是 2.10.7，把 build-arg 改成 2.10.7
 docker build -f docker/Dockerfile \
-  --build-arg MA_VERSION=2.10.8 \
-  -t music-assistant:2.10.8-bili .
+  --build-arg MA_VERSION=2.10.14 \
+  -t music-assistant:2.10.14-bili .
 ```
 
 然后把你现有 compose 里的 `image:` 换掉（**其它配置保持不动**）：
@@ -74,7 +82,7 @@ docker build -f docker/Dockerfile \
 ```yaml
 services:
   music-assistant:
-    image: music-assistant:2.10.8-bili
+    image: music-assistant:2.10.14-bili
     # 原来的 ports / volumes / environment / network_mode 都保留
 ```
 
@@ -88,12 +96,12 @@ docker compose up -d
 docker run -d --name music-assistant \
   -p 8095:8095 \
   -v /path/to/ma-data:/data \
-  music-assistant:2.10.8-bili
+  music-assistant:2.10.14-bili
 ```
 
 这个镜像会：
 
-- 把 `provider/bilibili` 复制进 MA 包目录；
+- 把 `providers/bilibili` 复制进 MA 包目录；
 - 预装 `segno==1.6.6`（二维码登录用）；
 - 保留官方镜像的 ENTRYPOINT，`--data-dir /data` 等参数不变。
 
@@ -122,11 +130,11 @@ docker exec music-assistant /app/venv/bin/python -c \
 ```yaml
 services:
   music-assistant:
-    image: ghcr.io/music-assistant/server:2.10.8
+    image: ghcr.io/music-assistant/server:2.10.14
     environment:
       PYTHONDONTWRITEBYTECODE: "1"   # 只读挂载时避免写 __pycache__ 报错
     volumes:
-      - /绝对路径/bilibili-ma-provider/provider/bilibili:/app/venv/lib/python3.14/site-packages/music_assistant/providers/bilibili:ro
+      - /绝对路径/bilibili-ma-provider/providers/bilibili:/app/venv/lib/python3.14/site-packages/music_assistant/providers/bilibili:ro
       - /path/to/ma-data:/data       # 你原来的 data 挂载
 ```
 
@@ -188,7 +196,7 @@ sudo systemctl restart music-assistant
 ```bash
 PKG=$(/path/to/ma-venv/bin/python -c \
   'import music_assistant, os; print(os.path.dirname(music_assistant.__file__))')
-cp -r provider/bilibili "$PKG/providers/bilibili"
+cp -r providers/bilibili "$PKG/providers/bilibili"
 ```
 
 > MA 升级/重装会覆盖包目录，升级后需要重跑脚本。

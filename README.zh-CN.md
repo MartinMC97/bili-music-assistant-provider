@@ -27,17 +27,23 @@
 
 | 组件 | 要求 |
 |---|---|
-| Music Assistant | 2.10.7 及以上；当前按 stable 2.10.13 构建与测试 |
+| Music Assistant | 2.10.7 及以上；已在 2.10 stable（2.10.14）和 2.11 beta 上测试 |
 | `music-assistant-models` | 1.1.205 及以上（随 Music Assistant 一起安装） |
 | 开发环境 | Python 3.14 和 Docker（dev 容器内自带 Music Assistant 与 ffmpeg） |
 
-Music Assistant 目前处于 2.10 稳定版线；2.11 上游仍是 beta，尚未用本 provider 验证。
+Music Assistant 目前处于 2.10 稳定版线；本 provider 也已在 2.11 beta 上通过测试，2.11 起还可以用下面介绍的 Marketplace 安装。
 
-本 provider 不是 PyPI 包，MA 只会扫描 `music_assistant/providers/<domain>/` 下的目录，所以「安装」本质上就是把 `provider/bilibili` 放进 MA 包目录（或使用下面的镜像）。
+本 provider 不是 PyPI 包，MA 只会扫描 `music_assistant/providers/<domain>/` 下的目录，所以「安装」本质上就是把 `providers/bilibili` 放进 MA 包目录（或使用下面的镜像）。
 
 ## 安装
 
 完整的分步说明见 **[docs/INSTALL.md](docs/INSTALL.md)**（中文）。简要版如下。
+
+### 从 Marketplace 安装（Music Assistant 2.11+）
+
+Music Assistant 2.11 新增了 **Marketplace**（应用市场），其中包含 community catalog（社区目录）。本 provider 已按社区目录的要求准备好（见 **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)**）。收录之后，管理员在 Marketplace 里启用社区目录即可直接安装 **Bilibili**，不需要自己构建镜像，也不需要往 MA 包目录里拷文件：MA 会从 GitHub 下载 provider release，把依赖装到独立目录，并自动跟随更新。
+
+社区目录默认关闭。打开 **设置 → Marketplace**，启用社区目录，并确认「条目会按规则检查，但官方不测试、不提供支持、风险自担」。之后 **Bilibili** 会以 **Community** 徽章（以及 **Alpha** 阶段徽章）出现，像普通音乐源一样添加即可。Marketplace 安装需要 Music Assistant 2.11 及以上；2.10 没有 Marketplace，请用下面的方式。
 
 ### 方式 A：使用预构建镜像（推荐）
 
@@ -76,8 +82,8 @@ docker run -d --name music-assistant \
   ghcr.io/martinmc97/music-assistant:latest
 ```
 
-- 镜像里已经包含 `provider/bilibili` 和 `segno`（扫码登录用），启动后不需要再装任何东西。
-- `latest` 跟随上游最新的 MA stable。想固定版本就用 `2.10.13-bili-<7 位 commit>` 形式的标签，例如 `ghcr.io/martinmc97/music-assistant:2.10.13-bili-11079f7`。
+- 镜像里已经包含 `providers/bilibili` 和 `segno`（扫码登录用），启动后不需要再装任何东西。
+- `latest` 跟随上游最新的 MA stable。想固定版本就用 `2.10.14-bili-<7 位 commit>` 形式的标签，例如 `ghcr.io/martinmc97/music-assistant:2.10.14-bili-dec1137`。
 - 需要指定架构时用 `docker pull --platform linux/arm64 ...`。
 - 群晖/威联通等用 Container Manager 的，把镜像地址填进「映像」并同样映射 `/data` 即可。
 
@@ -88,11 +94,11 @@ git clone https://github.com/MartinMC97/bili-music-assistant-provider.git bilibi
 cd bilibili-ma-provider
 
 # MA_VERSION 决定上游基础镜像，改成你自己实例的版本
-docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.13 \
-  -t music-assistant:2.10.13-bili .
+docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.14 \
+  -t music-assistant:2.10.14-bili .
 ```
 
-然后把 compose 里的 `image:` 换成 `music-assistant:2.10.13-bili`，其它配置保持不变。Dockerfile 会把 provider 复制进 MA 的 provider 目录、安装 `segno==1.6.6`，并保留官方 ENTRYPOINT。
+然后把 compose 里的 `image:` 换成 `music-assistant:2.10.14-bili`，其它配置保持不变。Dockerfile 会把 provider 复制进 MA 的 provider 目录、安装 `segno==1.6.6`，并保留官方 ENTRYPOINT。
 
 只想临时起一个带 provider 的实例时，也可以一步完成：
 
@@ -114,7 +120,7 @@ docker compose -f docker/compose.build.yml up -d
 /path/to/ma-venv/bin/python scripts/install_venv.py
 ```
 
-用 MA 所在 Python 环境解释器运行。脚本只把 `provider/bilibili` 复制到该解释器的 `music_assistant/providers` 目录，不下载任何东西。MA 升级/重装会覆盖包目录，升级后需要重新运行一次。
+用 MA 所在 Python 环境解释器运行。脚本只把 `providers/bilibili` 复制到该解释器的 `music_assistant/providers` 目录，不下载任何东西。MA 升级/重装会覆盖包目录，升级后需要重新运行一次。
 
 ### 安装完成之后
 
@@ -179,14 +185,14 @@ ghcr.io/martinmc97/music-assistant
 ```
 
 - 平台：`linux/amd64`、`linux/arm64`；包是 public 的。
-- 标签：`2.10.13-bili-<7 位 commit>`（MA 版本 + 某次 provider 构建）、`latest`、`main`、`sha-<sha>`；打 `v*` tag 还会生成 semver 标签（`0.1.0`、`0.1`）。
-- [`docker-publish.yml`](.github/workflows/docker-publish.yml)：推 `main` 或 `v*` tag 时构建。默认自动查询上游最新的 MA stable；手动触发可以指定版本；仓库变量 `MA_VERSION` 只在 GitHub API 查询失败时兜底。
+- 标签：`2.10.14-bili-<7 位 commit>`（MA 版本 + 某次 provider 构建）、`latest`、`main`、`sha-<sha>`。
+- [`docker-publish.yml`](.github/workflows/docker-publish.yml)：推 `main` 时构建。默认自动查询上游最新的 MA stable；手动触发可以指定版本；仓库变量 `MA_VERSION` 只在 GitHub API 查询失败时兜底。
 - [`upstream-stable.yml`](.github/workflows/upstream-stable.yml)：每 6 小时检查一次上游 stable。发现新版本且 GHCR 上还没有对应的 `<version>-bili-<commit>` 时，先用该版本跑测试，通过后构建、推送，并把 `latest` 指过去。
 
 固定当前稳定版构建：
 
 ```bash
-docker pull ghcr.io/martinmc97/music-assistant:2.10.13-bili-11079f7
+docker pull ghcr.io/martinmc97/music-assistant:2.10.14-bili-dec1137
 ```
 
 ## 已知限制
@@ -203,7 +209,7 @@ docker pull ghcr.io/martinmc97/music-assistant:2.10.13-bili-11079f7
 ## 目录
 
 ```text
-provider/bilibili/   # provider 源码（MA domain = bilibili）
+providers/bilibili/   # provider 源码（MA domain = bilibili）
 tests/               # 单元测试 + 录制 fixture
 docker/              # 独立 dev 服务器 + 可构建镜像
 scripts/             # 开发、安装与真实 E2E 脚本
@@ -230,10 +236,10 @@ dev compose 会把 provider 挂进容器里的 MA 包目录，挂载路径跟着
 在容器里跑与上游一致的检查（工具版本在 `pyproject.toml` 里锁定）：
 
 ```bash
-docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff check provider tests
-docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff format --check provider tests
+docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff check providers tests
+docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff format --check providers tests
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python -m mypy
-docker exec -w /workspace bilibili-ma-dev /app/venv/bin/codespell provider tests scripts docs README.md README.zh-CN.md
+docker exec -w /workspace bilibili-ma-dev /app/venv/bin/codespell providers tests scripts docs README.md README.zh-CN.md
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python scripts/check_provider_conventions.py
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python -m pytest -q
 ```
