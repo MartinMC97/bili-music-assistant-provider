@@ -1,7 +1,6 @@
 # Bilibili provider for Music Assistant
 
 [![CI](https://github.com/MartinMC97/bili-music-assistant-provider/actions/workflows/ci.yml/badge.svg)](https://github.com/MartinMC97/bili-music-assistant-provider/actions/workflows/ci.yml)
-[![Upstream stable release](https://github.com/MartinMC97/bili-music-assistant-provider/actions/workflows/upstream-stable.yml/badge.svg)](https://github.com/MartinMC97/bili-music-assistant-provider/actions/workflows/upstream-stable.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 **English** | [简体中文](README.zh-CN.md)
@@ -41,16 +40,18 @@ please follow Bilibili's terms of service.
 
 | Component | Requirement |
 |---|---|
-| Music Assistant | 2.10.7 or newer; tested on the 2.10 stable line (2.10.14) and on the 2.11 beta line |
+| Music Assistant | 2.10.7 or newer. 2.10 reached its final patch release (2.10.15); 2.11 is scheduled for 2026-12-16. |
 | `music-assistant-models` | 1.1.205 or newer (bundled with Music Assistant) |
 | Development | Python 3.14 and Docker (the dev container provides Music Assistant and ffmpeg) |
 
-Music Assistant is currently on the 2.10 stable line. The provider also passes its tests on the
-2.11 beta line, which adds the Marketplace described below.
+Music Assistant 2.11 and newer install the provider from the **Marketplace** (community catalog)
+once the listing is live; the repository is prepared for it.
+Music Assistant 2.10.x has no Marketplace: build the image with the repository's Dockerfile
+yourself. GitHub Actions no longer publishes images.
 
 The provider is not a PyPI package. Music Assistant only discovers providers that live in
-`music_assistant/providers/<domain>/`, so installing it means copying `providers/bilibili` into the
-Music Assistant package (or using one of the images below).
+`music_assistant/providers/<domain>/`; the Marketplace does that copy for you on 2.11, and the
+Dockerfile does it for 2.10.
 
 ## Installation
 
@@ -59,78 +60,33 @@ only). The short version:
 
 ### From the Marketplace (Music Assistant 2.11+)
 
-Music Assistant 2.11 adds a **Marketplace** with a community catalog. The provider is prepared
-for that catalog (see **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)**). Once it is listed, an
-administrator can enable the community catalog there and install **Bilibili** directly, without
-building an image or copying files into the server package: Music Assistant downloads the
-provider release from GitHub, installs its requirements in a folder of its own and keeps it
-updated.
+Music Assistant 2.11 adds a **Marketplace** with a community catalog. This provider is prepared
+for that catalog; see **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)** for the listing status.
 
 The community catalog is opt-in. Open **Settings → Marketplace**, enable the community catalog
 and accept that its entries are checked against the rules but not tested or supported by the
 Music Assistant team. **Bilibili** then appears with a **Community** badge (and an **Alpha**
-stage badge); add it like any other music source. Marketplace installs need Music Assistant 2.11
-or newer — 2.10 has no Marketplace, so use one of the options below there.
+stage badge); add it like any other music source. Music Assistant downloads the release from
+GitHub, installs its requirements in a folder of its own and updates it when a new version is
+published. Marketplace installs need Music Assistant 2.11 or newer.
 
-### Option A — use the prebuilt image (recommended)
+### Music Assistant 2.10.x — build the image yourself
 
-GitHub Actions publishes Music Assistant images with the provider baked in. The package is public
-(no registry login needed) and multi-architecture (`linux/amd64` and `linux/arm64`):
+Music Assistant 2.10 reached its final patch release (2.10.15) on 2026-12-02. Build the image
+from the repository:
 
-```bash
-docker pull ghcr.io/martinmc97/music-assistant:latest
-```
-
-Point your existing Music Assistant service at that image and keep the rest of the configuration
-unchanged:
-
-```yaml
-services:
-  music-assistant:
-    image: ghcr.io/martinmc97/music-assistant:latest
-    container_name: music-assistant
-    restart: unless-stopped
-    network_mode: host          # Music Assistant discovers players over the host network
-    volumes:
-      - /path/to/ma-data:/data  # your existing data directory
-    environment:
-      - LOG_LEVEL=info
-```
-
-```bash
-docker compose up -d
-```
-
-Without compose:
-
-```bash
-docker run -d --name music-assistant \
-  --network host \
-  -v /path/to/ma-data:/data \
-  -e LOG_LEVEL=info \
-  ghcr.io/martinmc97/music-assistant:latest
-```
-
-- The image already contains `providers/bilibili` and `segno` (needed for QR login); nothing has to
-  be installed after start-up.
-- `latest` follows the newest upstream Music Assistant stable release. To pin a build, use a tag
-  such as `2.10.14-bili-<7-character commit>`, for example
-  `ghcr.io/martinmc97/music-assistant:2.10.14-bili-dec1137`.
-- Pick an architecture explicitly with `docker pull --platform linux/arm64 ...` if needed.
-- On Synology/QNAP, put the image reference into Container Manager and map `/data` the same way.
-
-### Option B — build your own image (when changing code)
+#### Option A — build the image
 
 ```bash
 git clone https://github.com/MartinMC97/bili-music-assistant-provider.git bilibili-ma-provider
 cd bilibili-ma-provider
 
-# MA_VERSION selects the upstream base image; use the version your instance runs.
-docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.14 \
-  -t music-assistant:2.10.14-bili .
+# MA_VERSION selects the upstream base image; 2.10.15 is the final 2.10 release.
+docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.15 \
+  -t music-assistant:2.10.15-bili .
 ```
 
-Then replace the `image:` of your existing service with `music-assistant:2.10.14-bili` and keep
+Then replace the `image:` of your existing service with `music-assistant:2.10.15-bili` and keep
 the rest of the configuration. The Dockerfile copies the provider into Music Assistant's provider
 directory, installs `segno==1.6.6`, and keeps the official entrypoint.
 
@@ -140,16 +96,21 @@ directory, installs `segno==1.6.6`, and keeps the official entrypoint.
 docker compose -f docker/compose.build.yml up -d
 ```
 
-### Option C — drop it into a running container (quick test)
+Images published by GitHub Actions up to Music Assistant 2.10.15 are still pullable
+(`ghcr.io/martinmc97/music-assistant:<ma-version>-bili-<commit>`, for example
+`2.10.15-bili-dec1137`) but are no longer updated. Use them only if you already have one and do
+not want to build.
+
+#### Option B — drop it into a running container (quick test)
 
 ```bash
 ./scripts/install_docker.sh music-assistant   # container name; defaults to "music-assistant"
 ```
 
 This copies the provider into the container and restarts it. The copy is lost when the container
-is re-created or the image is updated, so use Option A or B for a persistent installation.
+is re-created or the image is updated, so build the image for a persistent 2.10 installation.
 
-### Option D — bare metal / virtualenv
+#### Option C — bare metal / virtualenv
 
 ```bash
 /path/to/ma-venv/bin/python scripts/install_venv.py
@@ -162,19 +123,21 @@ script afterwards.
 
 ### After installing
 
-Restart Music Assistant, open **Settings → Providers → Add Provider → Bilibili**, and choose a
-sign-in method. QR login is recommended because it also grants access to your favorite folders;
-anonymous mode works for search and playback.
+On Music Assistant 2.10, restart it and open **Settings → Providers → Add Provider → Bilibili**.
+On 2.11, add the provider from **Settings → Marketplace** once the listing is live, and choose a
+sign-in method there. QR login is recommended because it also grants access to your favorite
+folders; anonymous mode works for search and playback.
 
 Home Assistant OS does not provide a way to inject providers into the Music Assistant add-on, so
-the add-on installation is not supported — see [docs/INSTALL.md](docs/INSTALL.md).
+the add-on installation is not supported for 2.10 — see [docs/INSTALL.md](docs/INSTALL.md). The
+2.11 add-on installs the provider from the Marketplace like any other server.
 
 ### Updating
 
-```bash
-docker compose pull music-assistant   # or: docker pull <image>
-docker compose up -d
-```
+- **Marketplace (2.11+):** Music Assistant updates installed community providers by itself
+  (Settings → Marketplace → Installed).
+- **2.10.x self-built image:** rebuild the image with the same command and run
+  `docker compose up -d`.
 
 Provider updates do not touch the `/data` volume. Music Assistant migrates its own database at
 start-up, so back up the data directory before upgrading Music Assistant itself.
@@ -196,7 +159,7 @@ Sign-in methods:
 
 | Method | What it enables |
 |---|---|
-| QR code | Full login: higher quality where entitled, favorite folders. Requires `segno`, which the images bundle. |
+| QR code | Full login: higher quality where entitled, favorite folders. Requires `segno`; the 2.10 image bundles it and the Marketplace installs it as a requirement. |
 | Manual `SESSDATA` + `DedeUserID` | Same as QR login, without the optional dependency. |
 | Anonymous | Search, charts and playback at anonymous quality; no favorite folders. |
 
@@ -222,31 +185,6 @@ Known limitations:
 - Collection tracks play as-is: the search duration filter is not applied, so long mixes work.
 - Collections are not added to the Music Assistant library; open them from search or by id.
 - A bare numeric id is not treated as a collection, to avoid colliding with track names.
-
-## Prebuilt images and tags
-
-Images are published to:
-
-```text
-ghcr.io/martinmc97/music-assistant
-```
-
-- Platforms: `linux/amd64`, `linux/arm64`; the package is public.
-- Tags: `2.10.14-bili-<7-character commit>` (pinned Music Assistant version + provider build),
-  `latest`, `main` and `sha-<sha>`.
-- [`docker-publish.yml`](.github/workflows/docker-publish.yml) builds on every push to `main`. It resolves the newest upstream Music Assistant stable release by default; a
-  manual run can request a specific version, and the repository variable `MA_VERSION` is only a
-  fallback when the GitHub API is unreachable.
-- [`upstream-stable.yml`](.github/workflows/upstream-stable.yml) runs every six hours. When a new
-  Music Assistant stable release appears and the matching `<version>-bili-<commit>` tag does not
-  exist yet, it runs the test suite against that release and then builds, pushes and moves
-  `latest`.
-
-Pinning the current stable build:
-
-```bash
-docker pull ghcr.io/martinmc97/music-assistant:2.10.14-bili-dec1137
-```
 
 ## Known limitations
 

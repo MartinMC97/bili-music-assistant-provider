@@ -8,7 +8,7 @@ Tests live in `tests/unit/` and `tests/integration/`, with recorded JSON respons
 
 ## Build, Test, and Development Commands
 
-Use Python 3.14 and the repository's MA 2.10.14 development container, which supplies MA dependencies:
+Use Python 3.14 and the repository's MA 2.10.15 development container, which supplies MA dependencies:
 
 ```bash
 # Start the isolated development server at http://localhost:18095
@@ -19,7 +19,7 @@ docker compose -f docker/compose.dev.yml up -d
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python -m pytest -q
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff check providers tests
 # Build a distributable MA image containing the provider
-docker build -f docker/Dockerfile -t music-assistant:2.10.14-bili .
+docker build -f docker/Dockerfile -t music-assistant:2.10.15-bili .
 ```
 
 ## Coding Style & Naming Conventions

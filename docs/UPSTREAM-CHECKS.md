@@ -1,6 +1,6 @@
 # 对齐 music-assistant/server 的检查（v2）
 
-目标：让本仓库的代码风格与测试达到 **music-assistant/server 2.10.11** 的合并标准，
+目标：让本仓库的代码风格与测试达到 **music-assistant/server 2.10.15** 的合并标准，
 方便后续以 provider 形式并入官方仓库（`music_assistant/providers/bilibili/` + `tests/providers/bilibili/`）。
 
 ## 已对齐（CI 强制执行）
@@ -52,8 +52,8 @@ python scripts/check_provider_conventions.py
 python -m pytest -q
 ```
 
-CI（`.github/workflows/ci.yml`）在 `ghcr.io/music-assistant/server:2.10.11` 里执行同样的命令；
-`tests (MA 2.11 beta)` job 在 2.11 beta 镜像里再跑一遍，`catalog` job 调用社区目录的
+CI（`.github/workflows/ci.yml`）在 `ghcr.io/music-assistant/server:2.10.15` 里执行同样的命令；
+`tests (MA 2.11 RC)` job 在 2.11 RC 镜像里再跑一遍，`catalog` job 调用社区目录的
 `check-provider.yml`（manifest、requirements、load 检查），见 [MARKETPLACE.md](MARKETPLACE.md)。
 `.pre-commit-config.yaml` 提供本地 pre-commit 钩子。
 

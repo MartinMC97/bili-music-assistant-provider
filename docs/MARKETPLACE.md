@@ -2,10 +2,12 @@
 
 This provider is prepared for the
 [community catalog](https://github.com/music-assistant/community-catalog) of Music Assistant
-2.11. This page records how the listing works and what is needed to publish a release.
+2.11. This page records how the listing works, what is needed to publish a release, and the state
+of the submission.
 
-> Status: the repository is prepared, but the provider is **not listed yet**. The first release
-> (`v0.1.0`) and the submission are made once Music Assistant 2.11 is released as stable.
+> Status (2026-12-04): Music Assistant 2.11 is in RC (`2.11.0rc1`); the stable release is
+> scheduled for **2026-12-16**. The repository is ready for the catalog; the first release
+> (`v0.1.0`) and the submission are made once the preparation is on `main`.
 
 ## How the Marketplace works
 
@@ -43,7 +45,7 @@ More details:
 | Manifest | `type: music`, `stage: alpha`, `requirements: ["segno>=1.6.6"]`, `support_url`, `provides: ["artist", "track", "playlist"]` |
 | License | Apache-2.0; the repository is public and not archived |
 | Icon | `icon.svg` (270 bytes), accepted by the registry icon rules |
-| CI | `tests` on Music Assistant 2.10, `tests (MA 2.11 beta)` and the community catalog check job |
+| CI | `tests` on Music Assistant 2.10.15, `tests (MA 2.11 RC)` and the community catalog check job |
 | First release | `v0.1.0`, a published (non-prerelease) GitHub release |
 
 The catalog check runs on every pull request through
@@ -55,8 +57,27 @@ catalog:
   uses: music-assistant/community-catalog/.github/workflows/check-provider.yml@main
   with:
     folder: providers/bilibili
-    channel: beta
+    channel: 2.11
 ```
+
+The `2.11` channel of the registry currently runs the beta server image. It moves to
+`ghcr.io/music-assistant/server:2.11` when Music Assistant 2.11 is released.
+
+## Submission readiness
+
+| Requirement | State |
+|---|---|
+| Public repository with an open source licence GitHub recognises | ✅ Apache-2.0, public, not archived |
+| Valid `manifest.json` (≤ 16 KiB, ≤ 10 codeowners, ≤ 50 requirements) | ✅ accepted by the 2.11 models and the catalog check |
+| Free `domain` (`bilibili`) | ✅ not in `reserved_domains.json`, not in the registry's `providers/` |
+| Provider folder `providers/bilibili` | ✅ last path part is the domain |
+| Requirements available as wheels for linux amd64 and arm64 | ✅ `segno>=1.6.6` is a `py3-none-any` wheel; the 2.11 server ships 1.6.6 |
+| `icon.svg` at most 5 KB and only drawing | ✅ 270 bytes |
+| Release checks pass on a channel | ✅ `check-folder` passes on the 2.11 and nightly server images; re-run on the release |
+| Published GitHub release (not a draft or pre-release) | ⏳ `v0.1.0`, after the preparation is on `main` |
+| Submitter owns the repository or is a code owner | ✅ `@MartinMC97` |
+| Rules: no download/export, no bypass, no data sent elsewhere | ✅ streaming only, only `bilibili.com` hosts, no file writes, no telemetry |
+| Reading of the first release | ⏳ runs after the submission |
 
 ## Releasing a version
 
@@ -70,8 +91,8 @@ catalog:
    gh release create v0.1.0 --title "v0.1.0" --generate-notes
    ```
 
-   The provider release tags are not used by the image workflow: images are built from `main`
-   and by `upstream-stable.yml`.
+   The release tag does not build an image: the image workflows were removed when 2.10 reached
+   its final release.
 3. The registry checks the new release on the next nightly run and offers it on every channel it
    passes. A release that fails, or a version that stops loading later, is reported in one issue
    per provider on the registry repository, mentioning the manifest's code owners; the newest
@@ -80,9 +101,10 @@ catalog:
 The provider version and the release tag are not stored in `manifest.json`; the tag is the
 version. `stage: alpha` shows the **Alpha** badge in the Marketplace.
 
-## Submitting for admission (the step after the first release)
+## Submitting for admission
 
-Do this once Music Assistant 2.11 is released as stable:
+The submission can be prepared as soon as `v0.1.0` exists; the `2.11` channel will re-check the
+release on the stable server image after 2026-12-16.
 
 1. Open the [Submit a provider](https://github.com/music-assistant/community-catalog/issues/new?template=submit-provider.yml)
    form.
@@ -108,7 +130,7 @@ After admission, releasing a new version only needs a new GitHub release.
 - The `catalog` CI job runs the same checks as the registry on every pull request, so a broken
   release is caught before it is tagged.
 - A provider whose tests fail on a channel is dropped from that channel's index. The tests on the
-  `beta` line run in CI for that reason.
-- While 2.11 is in beta the `catalog` CI job uses channel `beta`. Once 2.11 is released, switch it
-  to channel `2.11` (the `channels.json` entry moves to the stable server image), or keep both
-  channels in a matrix.
+  2.11 line run in CI for that reason.
+- Distribution: Music Assistant 2.10.x uses the self-built Docker image (`docker/Dockerfile`);
+  2.11.x and newer install from the Marketplace. The image build workflows are removed, so a
+  release no longer triggers a container build.

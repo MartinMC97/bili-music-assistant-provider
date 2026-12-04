@@ -1,7 +1,7 @@
 # Build a Music Assistant image with the Bilibili provider baked in.
-# Usage: docker build -f docker/Dockerfile -t music-assistant:2.10.14-bili .
+# Usage: docker build -f docker/Dockerfile -t music-assistant:2.10.15-bili .
 # Override the base MA version with --build-arg MA_VERSION=x.y.z
-ARG MA_VERSION=2.10.14
+ARG MA_VERSION=2.10.15
 FROM ghcr.io/music-assistant/server:${MA_VERSION}
 
 # The MA package lives in the venv's site-packages, which depends on the Python

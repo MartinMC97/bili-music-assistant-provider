@@ -1,6 +1,6 @@
 services:
   music-assistant:
-    image: ghcr.io/music-assistant/server:2.10.14
+    image: ghcr.io/music-assistant/server:2.10.15
     container_name: bilibili-ma-dev
     restart: unless-stopped
     ports:
