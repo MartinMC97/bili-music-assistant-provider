@@ -52,8 +52,6 @@ Everything is explicit: a query that is not one of the forms below is an ordinar
 
 Notes:
 
-- `au:<song id>` is the item id of a Bilibili audio track; audio tracks come from favorite
-  folders. It is **not** a search prefix: `au:2533988` in the search box is treated as keywords.
 - A bare number is never read as a collection id, so it cannot collide with a song title.
 - Multi-part videos are not expanded into one track per part yet; a video is one track.
 
