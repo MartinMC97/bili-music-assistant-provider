@@ -21,7 +21,8 @@ please follow Bilibili's terms of service.
   results are filtered by duration (60–900 seconds by default), de-duplicated and sorted by
   popularity.
 - **Direct lookup** by a full `BV...` id or `av<id>`. A video that belongs to an UP collection
-  also returns that collection in the playlist section.
+  also returns that collection in the playlist section. See
+  [Search entry points](#search-entry-points).
 - **DASH playback** — AAC 64/132/192 kbps, Hi-Res FLAC or Dolby, depending on the account's
   entitlements and the quality ceiling configured on the provider. Streams are handed to ffmpeg
   with the `Referer`, `Origin` and desktop `User-Agent` headers the CDN requires.
@@ -35,6 +36,24 @@ please follow Bilibili's terms of service.
   [UP collections as playlists](#up-collections-as-playlists).
 - **Bilibili audio** (`au` tracks) plays through the dedicated audio API. That endpoint usually
   offers a single bitrate, so the DASH quality options do not apply to audio tracks.
+
+## Search entry points
+
+Everything is explicit: a query that is not one of the forms below is an ordinary keyword search.
+
+| Query | Result |
+|---|---|
+| `晴天 周杰伦` | Keyword search of the Bilibili video index → tracks (duration filter, de-duplication, sorted by play count). |
+| `BV1xx411c7mD` (a full 12-character BV id) | That video as one track. If it belongs to an UP collection, the collection is returned next to it. |
+| `av170001` | The same by numeric `aid`. |
+| `BSEASON:7817533` (also `bseason:`) | The UP collection with that id, as a playlist. |
+| `https://space.bilibili.com/3546851714271831/lists/7817533?type=season` | The same, from a pasted collection link. The older `channel/collectiondetail?sid=<id>` link works too. |
+| `UP:3546851714271831` (or the UP's space URL `https://space.bilibili.com/3546851714271831`) | Every collection of that UP, as playlists. |
+
+Notes:
+
+- A bare number is never read as a collection id, so it cannot collide with a song title.
+- Multi-part videos are not expanded into one track per part yet; a video is one track.
 
 ## Requirements
 
