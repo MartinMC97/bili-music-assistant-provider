@@ -65,7 +65,9 @@ class E2EMass:
         self.cache = InMemoryCache()
         self._tasks: set[asyncio.Task[Any]] = set()
 
-    def create_task(self, coro: Any, task_id: str | None = None) -> asyncio.Task[Any]:
+    def create_task(
+        self, coro: Any, task_id: str | None = None, task_name: str | None = None
+    ) -> asyncio.Task[Any]:
         """Schedule *coro* the way ``MusicAssistant.create_task`` does."""
         task = asyncio.ensure_future(coro)
         self._tasks.add(task)

@@ -26,9 +26,9 @@ jobs:
           persist-credentials: false
 
       # Mirrors the checks music-assistant/server runs on a provider: ruff (select ALL +
-      # ruff format), mypy in strict mode, codespell and pytest. The tool versions are
-      # pinned to the ones used by music-assistant/server 2.10.11 so results match upstream.
-      - name: Lint and test (MA 2.10.11)
+      # ruff format), mypy in strict mode, codespell and pytest. 2.10.15 is the final
+      # patch release of the 2.10 line.
+      - name: Lint and test (MA 2.10.15)
         shell: bash
         run: |
           docker run --rm \
@@ -36,14 +36,60 @@ jobs:
             -w /workspace \
             -e PYTHONDONTWRITEBYTECODE=1 \
             --entrypoint sh \
-            ghcr.io/music-assistant/server:2.10.11 \
+            ghcr.io/music-assistant/server:2.10.15 \
             -c "set -eu
               /app/venv/bin/uv pip install -q --python /app/venv/bin/python \
                 ruff==0.15.22 mypy==2.3.0 codespell==2.4.3 \
                 pytest pytest-asyncio pytest-timeout segno==1.6.6
-              /app/venv/bin/ruff check provider tests
-              /app/venv/bin/ruff format --check provider tests
+              /app/venv/bin/ruff check providers tests
+              /app/venv/bin/ruff format --check providers tests
               /app/venv/bin/python -m mypy
-              /app/venv/bin/codespell provider tests scripts docs README.md README.zh-CN.md
+              /app/venv/bin/codespell providers tests scripts docs README.md README.zh-CN.md
               /app/venv/bin/python scripts/check_provider_conventions.py
               /app/venv/bin/python -m pytest -q"
+
+  # The provider is prepared for the community catalog of Music Assistant 2.11 and its
+  # releases are checked on that line, so the tests also have to pass there. 2.11 is in
+  # RC right now: switch the image to ghcr.io/music-assistant/server:2.11 after the
+  # release on 2026-12-16.
+  tests-2-11:
+    name: tests (MA 2.11 RC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Lint and test (MA 2.11 RC)
+        shell: bash
+        run: |
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            --entrypoint sh \
+            ghcr.io/music-assistant/server:2.11.0rc1 \
+            -c "set -eu
+              /app/venv/bin/uv pip install -q --python /app/venv/bin/python \
+                ruff==0.15.22 mypy==2.3.0 codespell==2.4.3 \
+                pytest pytest-asyncio pytest-timeout segno==1.6.6
+              /app/venv/bin/ruff check providers tests
+              /app/venv/bin/ruff format --check providers tests
+              /app/venv/bin/python -m mypy
+              /app/venv/bin/codespell providers tests scripts docs README.md README.zh-CN.md
+              /app/venv/bin/python scripts/check_provider_conventions.py
+              /app/venv/bin/python -m pytest -q"
+
+  # The same checks the community catalog runs on a release of a community provider:
+  # the manifest, the requirements and loading the provider in the server image of a
+  # channel. See https://github.com/music-assistant/community-catalog
+  catalog:
+    name: Catalog checks
+    uses: music-assistant/community-catalog/.github/workflows/check-provider.yml@main
+    with:
+      folder: providers/bilibili
+      # The 2.11 channel currently runs the beta server image; it moves to the stable
+      # image when Music Assistant 2.11 is released.
+      channel: 2.11

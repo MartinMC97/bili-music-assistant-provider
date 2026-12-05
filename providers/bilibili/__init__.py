@@ -961,7 +961,7 @@ class BilibiliProvider(MusicProvider):
                 if artist_id and name:
                     self._artist_names.setdefault(artist_id, name)
 
-    def _duration_allowed(self, duration: int) -> bool:
+    def _duration_allowed(self, duration: float) -> bool:
         """
         Apply the configured min/max track duration filter.
 

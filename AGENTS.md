@@ -2,13 +2,13 @@
 
 ## Project Structure & Module Organization
 
-`provider/bilibili/` is the sole source tree for this unofficial Music Assistant provider. `__init__.py` integrates the provider; `client.py` handles HTTP; `parsers.py` maps responses into MA models; `catalog.py` handles browsing and favorites; `auth.py`, `setup_flow.py`, and `wbi.py` handle credentials, login, and signing. Provider assets include `manifest.json`, `strings.json`, `icon.svg`, and `icon_monochrome.svg`.
+`providers/bilibili/` is the sole source tree for this unofficial Music Assistant provider. `__init__.py` integrates the provider; `client.py` handles HTTP; `parsers.py` maps responses into MA models; `catalog.py` handles browsing and favorites; `auth.py`, `setup_flow.py`, and `wbi.py` handle credentials, login, and signing. Provider assets include `manifest.json`, `strings.json`, `icon.svg`, and `icon_monochrome.svg`.
 
 Tests live in `tests/unit/` and `tests/integration/`, with recorded JSON responses in `tests/fixtures/`. `docker/` contains development and image configurations; `scripts/` contains installation and development helpers. Consult `docs/contracts.md` for module boundaries and `docs/INSTALL.md` for installation.
 
 ## Build, Test, and Development Commands
 
-Use Python 3.14 and the repository's MA 2.10.8 development container, which supplies MA dependencies:
+Use Python 3.14 and the repository's MA 2.10.15 development container, which supplies MA dependencies:
 
 ```bash
 # Start the isolated development server at http://localhost:18095
@@ -17,9 +17,9 @@ docker compose -f docker/compose.dev.yml up -d
 ./scripts/dev.sh
 # Run tests and lint inside the development container
 docker exec -w /workspace bilibili-ma-dev /app/venv/bin/python -m pytest -q
-docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff check provider tests
+docker exec -w /workspace bilibili-ma-dev /app/venv/bin/ruff check providers tests
 # Build a distributable MA image containing the provider
-docker build -f docker/Dockerfile -t music-assistant:2.10.8-bili .
+docker build -f docker/Dockerfile -t music-assistant:2.10.15-bili .
 ```
 
 ## Coding Style & Naming Conventions

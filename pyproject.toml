@@ -145,9 +145,9 @@ enable_error_code = [
   "truthy-iterable",
 ]
 extra_checks = false
-files = ["provider/bilibili", "tests"]
+files = ["providers/bilibili", "tests"]
 local_partial_types = true
-mypy_path = "provider"
+mypy_path = "providers"
 no_implicit_optional = true
 no_implicit_reexport = true
 show_error_codes = true

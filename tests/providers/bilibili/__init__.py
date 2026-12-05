@@ -1,1 +1,1 @@
-"""Tests for the Bilibili provider (``provider/bilibili``)."""
+"""Tests for the Bilibili provider (``providers/bilibili``)."""

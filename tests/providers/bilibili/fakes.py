@@ -89,7 +89,10 @@ class FakeMassBase:
         self.cache = FakeCache()
 
     def create_task(
-        self, coro: Coroutine[Any, Any, Any], task_id: str | None = None
+        self,
+        coro: Coroutine[Any, Any, Any],
+        task_id: str | None = None,
+        task_name: str | None = None,
     ) -> asyncio.Future[Any]:
         """Run *coro* immediately and return its result as an already-done future."""
         future: asyncio.Future[Any] = asyncio.get_running_loop().create_future()

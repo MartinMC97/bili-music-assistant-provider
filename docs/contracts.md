@@ -7,16 +7,16 @@
 
 | 文件 | 负责人 | 说明 |
 |---|---|---|
-| `provider/bilibili/constants.py` | lead（已完成） | 常量、配置 key、ffmpeg headers、噪声词 |
-| `provider/bilibili/auth.py` | lead（已完成） | 纯 Python 凭据模型 |
-| `provider/bilibili/compat.py` | lead（已完成） | 运行时能力探测 |
-| `provider/bilibili/wbi.py` | agent-client | WBI 签名纯函数 |
-| `provider/bilibili/client.py` | agent-client | HTTP 客户端、错误、缓存 keys |
-| `provider/bilibili/parsers.py` | agent-parsers | dict → MA 模型 |
-| `provider/bilibili/setup_flow.py` | agent-auth | 二维码/手填/匿名流程 |
-| `provider/bilibili/catalog.py` | agent-catalog | 收藏夹、推荐、browse 辅助函数 |
-| `provider/bilibili/collections.py` | lead | UP 合集（season）：查询解析、分页、列表 |
-| `provider/bilibili/__init__.py` | agent-provider | provider 类与 feature 方法 |
+| `providers/bilibili/constants.py` | lead（已完成） | 常量、配置 key、ffmpeg headers、噪声词 |
+| `providers/bilibili/auth.py` | lead（已完成） | 纯 Python 凭据模型 |
+| `providers/bilibili/compat.py` | lead（已完成） | 运行时能力探测 |
+| `providers/bilibili/wbi.py` | agent-client | WBI 签名纯函数 |
+| `providers/bilibili/client.py` | agent-client | HTTP 客户端、错误、缓存 keys |
+| `providers/bilibili/parsers.py` | agent-parsers | dict → MA 模型 |
+| `providers/bilibili/setup_flow.py` | agent-auth | 二维码/手填/匿名流程 |
+| `providers/bilibili/catalog.py` | agent-catalog | 收藏夹、推荐、browse 辅助函数 |
+| `providers/bilibili/collections.py` | lead | UP 合集（season）：查询解析、分页、列表 |
+| `providers/bilibili/__init__.py` | agent-provider | provider 类与 feature 方法 |
 | `tests/providers/bilibili/*` | 各自模块作者 + agent-tests | provider 单元测试（官方要求按 provider 分目录） |
 | `docker/*`、`scripts/*`、`README*.md` | lead | 环境与分发 |
 
@@ -244,7 +244,7 @@ class BilibiliProvider(MusicProvider):
 - 纯函数（wbi/parsers/auth）必须有单元测试，不联网。
 - 测试用 `pytest`，asyncio 用 `pytest-asyncio`（`asyncio_mode=auto`）。
 - fixture 放 `tests/fixtures/*.json`；不要提交真实 Cookie、SESSDATA、带签名 URL。
-- 运行：容器内 `python -m pytest -q`；lint：`ruff check provider tests`。
+- 运行：容器内 `python -m pytest -q`；lint：`ruff check providers tests`。
 
 ## 提交纪律
 

@@ -23,7 +23,7 @@ import aiohttp
 from music_assistant_models.config_entries import ProviderConfig
 from music_assistant_models.enums import MediaType, ProviderType
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "provider"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "providers"))
 
 from bilibili import BilibiliProvider  # noqa: E402
 from bilibili.auth import BilibiliCredential  # noqa: E402
