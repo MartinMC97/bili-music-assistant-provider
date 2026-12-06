@@ -48,7 +48,7 @@
 | `music-assistant-models` | 1.1.205 及以上（随 Music Assistant 一起安装） |
 | 开发环境 | Python 3.14 和 Docker（dev 容器内自带 Music Assistant 与 ffmpeg） |
 
-Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装本 provider（收录后生效；仓库已按目录要求准备好）。2.10.x 没有 Marketplace，需要用仓库里的 Dockerfile 自己构建镜像；GitHub Actions 不再发布镜像。
+Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装本 provider；自 2026-12-05 起已上架，当前版本 `0.1.0`。2.10.x 没有 Marketplace，需要用仓库里的 Dockerfile 自己构建镜像；GitHub Actions 不再发布镜像。
 
 本 provider 不是 PyPI 包，MA 只会扫描 `music_assistant/providers/<domain>/` 下的目录；2.11 由 Marketplace 代劳，2.10 由 Dockerfile 完成。
 
@@ -58,7 +58,7 @@ Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装�
 
 ### 从 Marketplace 安装（Music Assistant 2.11+）
 
-Music Assistant 2.11 新增了 **Marketplace**（应用市场），其中包含 community catalog（社区目录）。本 provider 已按社区目录的要求准备好（见 **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)**）。
+Music Assistant 2.11 新增了 **Marketplace**（应用市场），其中包含 community catalog（社区目录）。**Bilibili** 已上架，当前版本 `0.1.0`（2026-12-05 通过审核）；上架与发布流程见 **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)**。
 
 社区目录默认关闭。打开 **设置 → Marketplace**，启用社区目录，并确认「条目会按规则检查，但官方不测试、不提供支持、风险自担」。之后 **Bilibili** 会以 **Community** 徽章（以及 **Alpha** 阶段徽章）出现，像普通音乐源一样添加即可。Marketplace 安装需要 Music Assistant 2.11 及以上；2.10 没有 Marketplace，请用下面的方式。
 
@@ -105,7 +105,7 @@ GitHub Actions 在 Music Assistant 2.10.15 之前发布的镜像仍可拉取（`
 
 ### 安装完成之后
 
-2.10 下重启 Music Assistant，打开 **Settings → Providers → Add Provider → Bilibili**；2.11 收录后从 **Settings → Marketplace** 添加，然后选择登录方式。推荐扫码登录，这样也能读取收藏夹；匿名模式可以搜索和播放。
+2.10 下重启 Music Assistant，打开 **Settings → Providers → Add Provider → Bilibili**；2.11 下从 **Settings → Marketplace** 添加，然后选择登录方式。推荐扫码登录，这样也能读取收藏夹；匿名模式可以搜索和播放。
 
 Home Assistant OS 的 2.10 Add-on 没有注入 provider 的入口，因此不支持；2.11 的 Add-on 可以像普通 server 一样从 Marketplace 安装，详见 [docs/INSTALL.md](docs/INSTALL.md)。
 

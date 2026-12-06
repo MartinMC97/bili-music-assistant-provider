@@ -63,8 +63,8 @@ Notes:
 | `music-assistant-models` | 1.1.205 or newer (bundled with Music Assistant) |
 | Development | Python 3.14 and Docker (the dev container provides Music Assistant and ffmpeg) |
 
-Music Assistant 2.11 and newer install the provider from the **Marketplace** (community catalog)
-once the listing is live; the repository is prepared for it.
+Music Assistant 2.11 and newer install the provider from the **Marketplace** (community catalog);
+it has been listed since 2026-12-05 as version `0.1.0`.
 Music Assistant 2.10.x has no Marketplace: build the image with the repository's Dockerfile
 yourself. GitHub Actions no longer publishes images.
 
@@ -79,8 +79,9 @@ only). The short version:
 
 ### From the Marketplace (Music Assistant 2.11+)
 
-Music Assistant 2.11 adds a **Marketplace** with a community catalog. This provider is prepared
-for that catalog; see **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)** for the listing status.
+Music Assistant 2.11 adds a **Marketplace** with a community catalog. **Bilibili** is listed
+there as version `0.1.0` (admitted 2026-12-05); see
+**[docs/MARKETPLACE.md](docs/MARKETPLACE.md)** for the listing and release process.
 
 The community catalog is opt-in. Open **Settings → Marketplace**, enable the community catalog
 and accept that its entries are checked against the rules but not tested or supported by the
@@ -143,9 +144,9 @@ script afterwards.
 ### After installing
 
 On Music Assistant 2.10, restart it and open **Settings → Providers → Add Provider → Bilibili**.
-On 2.11, add the provider from **Settings → Marketplace** once the listing is live, and choose a
-sign-in method there. QR login is recommended because it also grants access to your favorite
-folders; anonymous mode works for search and playback.
+On 2.11, add the provider from **Settings → Marketplace** and choose a sign-in method there. QR
+login is recommended because it also grants access to your favorite folders; anonymous mode works
+for search and playback.
 
 Home Assistant OS does not provide a way to inject providers into the Music Assistant add-on, so
 the add-on installation is not supported for 2.10 — see [docs/INSTALL.md](docs/INSTALL.md). The
