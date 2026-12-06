@@ -14,13 +14,31 @@
 ## 功能
 
 - **搜索** B 站视频并映射为可播放曲目：清洗标题噪声词、按时长过滤（默认 60–900 秒）、去重并按播放量排序。
-- **直达** 完整的 `BV...` 或 `av<数字>`：直接返回该视频的单条曲目；如果视频属于某个 UP 合集，搜索结果里会同时给出合集。
+- **直达** 完整的 `BV...` 或 `av<数字>`：直接返回该视频的单条曲目；如果视频属于某个 UP 合集，搜索结果里会同时给出合集。见 [搜索入口](#搜索入口)。
 - **DASH 播放**：AAC 64/132/192 kbps、Hi-Res FLAC 或 Dolby，取决于账号权益和 provider 里设置的音质上限。交给 ffmpeg 的流会带上 CDN 要求的 `Referer`、`Origin` 和桌面版 `User-Agent`。
 - **登录方式**：扫码（推荐）、手填 `SESSDATA` cookie（读收藏夹还需要 `DedeUserID`），或匿名使用。凭据过期会自动降级为匿名，不会让 provider 失效。
 - **收藏夹**（需要登录）作为只读播放列表同步（已处理分页），其中的 B 站音频（`au`）条目也会映射为可播放曲目；番剧/OGV 等不可播放条目会跳过。
 - **首页推荐与浏览**：音乐榜单、新歌、分区音乐榜、收藏夹。
 - **UP 合集**（合集 / UGC season）映射为播放列表，见下方 [UP 合集作为播放列表](#up-合集作为播放列表)。
 - **B 站音频**（`au` 曲目）走音频专用接口；该接口通常只有单一码率，所以 DASH 音质选项对音频曲目不生效。
+
+## 搜索入口
+
+所有入口都是显式的：不属于下面形式的查询一律按普通关键词搜索处理。
+
+| 查询 | 结果 |
+|---|---|
+| `晴天 周杰伦` | 关键词搜索 B 站视频索引 → 曲目（按时长过滤、去重、按播放量排序）。 |
+| `BV1xx411c7mD`（完整 12 位 BV 号） | 该视频的单条曲目；如果它属于某个 UP 合集，结果里会同时给出合集。 |
+| `av170001` | 同上，用数字 `aid`。 |
+| `BSEASON:7817533`（小写 `bseason:` 也行） | 该 id 的 UP 合集，作为播放列表。 |
+| `https://space.bilibili.com/3546851714271831/lists/7817533?type=season` | 同上，直接粘合集链接；旧版 `channel/collectiondetail?sid=<id>` 链接也支持。 |
+| `UP:3546851714271831`（或该 UP 的空间链接 `https://space.bilibili.com/3546851714271831`） | 该 UP 的全部合集，作为播放列表。 |
+
+说明：
+
+- 纯数字不会被当成合集 id，避免和歌名混淆。
+- 多 P 视频暂未展开为分 P 曲目，一个视频对应一条曲目。
 
 ## 环境要求
 
@@ -30,7 +48,7 @@
 | `music-assistant-models` | 1.1.205 及以上（随 Music Assistant 一起安装） |
 | 开发环境 | Python 3.14 和 Docker（dev 容器内自带 Music Assistant 与 ffmpeg） |
 
-Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装本 provider（收录后生效；仓库已按目录要求准备好）。2.10.x 没有 Marketplace，需要用仓库里的 Dockerfile 自己构建镜像；GitHub Actions 不再发布镜像。
+Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装本 provider；自 2026-12-05 起已上架，当前版本 `0.1.0`。2.10.x 没有 Marketplace，需要用仓库里的 Dockerfile 自己构建镜像；GitHub Actions 不再发布镜像。
 
 本 provider 不是 PyPI 包，MA 只会扫描 `music_assistant/providers/<domain>/` 下的目录；2.11 由 Marketplace 代劳，2.10 由 Dockerfile 完成。
 
@@ -40,7 +58,7 @@ Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装�
 
 ### 从 Marketplace 安装（Music Assistant 2.11+）
 
-Music Assistant 2.11 新增了 **Marketplace**（应用市场），其中包含 community catalog（社区目录）。本 provider 已按社区目录的要求准备好（见 **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)**）。
+Music Assistant 2.11 新增了 **Marketplace**（应用市场），其中包含 community catalog（社区目录）。**Bilibili** 已上架，当前版本 `0.1.0`（2026-12-05 通过审核）；上架与发布流程见 **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)**。
 
 社区目录默认关闭。打开 **设置 → Marketplace**，启用社区目录，并确认「条目会按规则检查，但官方不测试、不提供支持、风险自担」。之后 **Bilibili** 会以 **Community** 徽章（以及 **Alpha** 阶段徽章）出现，像普通音乐源一样添加即可。Marketplace 安装需要 Music Assistant 2.11 及以上；2.10 没有 Marketplace，请用下面的方式。
 
@@ -87,7 +105,7 @@ GitHub Actions 在 Music Assistant 2.10.15 之前发布的镜像仍可拉取（`
 
 ### 安装完成之后
 
-2.10 下重启 Music Assistant，打开 **Settings → Providers → Add Provider → Bilibili**；2.11 收录后从 **Settings → Marketplace** 添加，然后选择登录方式。推荐扫码登录，这样也能读取收藏夹；匿名模式可以搜索和播放。
+2.10 下重启 Music Assistant，打开 **Settings → Providers → Add Provider → Bilibili**；2.11 下从 **Settings → Marketplace** 添加，然后选择登录方式。推荐扫码登录，这样也能读取收藏夹；匿名模式可以搜索和播放。
 
 Home Assistant OS 的 2.10 Add-on 没有注入 provider 的入口，因此不支持；2.11 的 Add-on 可以像普通 server 一样从 Marketplace 安装，详见 [docs/INSTALL.md](docs/INSTALL.md)。
 

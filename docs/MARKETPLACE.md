@@ -5,9 +5,11 @@ This provider is prepared for the
 2.11. This page records how the listing works, what is needed to publish a release, and the state
 of the submission.
 
-> Status (2026-12-04): Music Assistant 2.11 is in RC (`2.11.0rc1`); the stable release is
-> scheduled for **2026-12-16**. The repository is ready for the catalog; the first release
-> (`v0.1.0`) and the submission are made once the preparation is on `main`.
+> Status (2026-12-06): **listed.** Version `0.1.0` was admitted on 2026-12-05
+> ([issue #116](https://github.com/music-assistant/community-catalog/issues/116),
+> [PR #117](https://github.com/music-assistant/community-catalog/pull/117)) and is offered on
+> the `2.11`, `beta` and `nightly` channels. Music Assistant 2.11 reaches stable on
+> 2026-12-16, which brings the listing to stable users.
 
 ## How the Marketplace works
 
@@ -63,7 +65,7 @@ catalog:
 The `2.11` channel of the registry currently runs the beta server image. It moves to
 `ghcr.io/music-assistant/server:2.11` when Music Assistant 2.11 is released.
 
-## Submission readiness
+## Admission record
 
 | Requirement | State |
 |---|---|
@@ -73,11 +75,12 @@ The `2.11` channel of the registry currently runs the beta server image. It move
 | Provider folder `providers/bilibili` | ✅ last path part is the domain |
 | Requirements available as wheels for linux amd64 and arm64 | ✅ `segno>=1.6.6` is a `py3-none-any` wheel; the 2.11 server ships 1.6.6 |
 | `icon.svg` at most 5 KB and only drawing | ✅ 270 bytes |
-| Release checks pass on a channel | ✅ `check-folder` passes on the 2.11 and nightly server images; re-run on the release |
-| Published GitHub release (not a draft or pre-release) | ⏳ `v0.1.0`, after the preparation is on `main` |
+| Published GitHub release (not a draft or pre-release) | ✅ [`v0.1.0`](https://github.com/MartinMC97/bili-music-assistant-provider/releases/tag/v0.1.0), commit [`5911b60`](https://github.com/MartinMC97/bili-music-assistant-provider/tree/5911b60c489d5b434d0d55e09bf13b4e4370e096) |
 | Submitter owns the repository or is a code owner | ✅ `@MartinMC97` |
 | Rules: no download/export, no bypass, no data sent elsewhere | ✅ streaming only, only `bilibili.com` hosts, no file writes, no telemetry |
-| Reading of the first release | ⏳ runs after the submission |
+| Checks on `2.11`, `beta` and `nightly` | ✅ passed 2026-12-06 |
+| Reading of the release against the rules | ✅ passed (`0.1.0`, read in full) |
+| Registry entry and published index | ✅ `providers/bilibili`, `latest: 0.1.0`, status `listed` |
 
 ## Releasing a version
 
@@ -101,26 +104,24 @@ The `2.11` channel of the registry currently runs the beta server image. It move
 The provider version and the release tag are not stored in `manifest.json`; the tag is the
 version. `stage: alpha` shows the **Alpha** badge in the Marketplace.
 
-## Submitting for admission
+## How it was admitted (for reference)
 
-The submission can be prepared as soon as `v0.1.0` exists; the `2.11` channel will re-check the
-release on the stable server image after 2026-12-16.
+1. The [Submit a provider](https://github.com/music-assistant/community-catalog/issues/new?template=submit-provider.yml)
+   form was filled in with repository `MartinMC97/bili-music-assistant-provider`, folder
+   `providers/bilibili`, no tag prefix and no "moving from the server" box
+   ([issue #116](https://github.com/music-assistant/community-catalog/issues/116)).
+2. The automated checks ran on the `2.11`, `beta` and `nightly` channels and all passed; Claude
+   read the release against the rules and passed it.
+3. A registry maintainer merged the "Admit bilibili" pull request
+   ([#117](https://github.com/music-assistant/community-catalog/pull/117)), which added
+   `providers/bilibili/provider.json`; the release pipeline then recorded `0.1.0`.
 
-1. Open the [Submit a provider](https://github.com/music-assistant/community-catalog/issues/new?template=submit-provider.yml)
-   form.
-2. Fill in:
-   - Repository: `MartinMC97/bili-music-assistant-provider`
-   - Folder: `providers/bilibili`
-   - Tag prefix: leave empty
-   - Moving from the server: leave unchecked
-   - Tick both confirmations and submit.
-3. The automated checks appear as a comment on the issue. When every check passes, a registry
-   maintainer reviews the provider against the rules and decides.
-4. A merged "Admit bilibili" pull request adds the `provider.json`; the next nightly release
-   pipeline adds the checked release to the indexes.
+After admission, releasing a new version only needs a new GitHub release; no form again.
 
-The submitter must own the repository or be a code owner in the manifest of its latest release.
-After admission, releasing a new version only needs a new GitHub release.
+Things that do need the form
+[Report or change a provider](https://github.com/music-assistant/community-catalog/issues/new?template=report-provider.yml):
+changing the repository, the provider folder or the tag prefix, withdrawing the provider, or
+being listed again after a block.
 
 ## Maintenance notes
 

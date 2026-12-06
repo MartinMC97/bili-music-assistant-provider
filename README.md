@@ -21,7 +21,8 @@ please follow Bilibili's terms of service.
   results are filtered by duration (60–900 seconds by default), de-duplicated and sorted by
   popularity.
 - **Direct lookup** by a full `BV...` id or `av<id>`. A video that belongs to an UP collection
-  also returns that collection in the playlist section.
+  also returns that collection in the playlist section. See
+  [Search entry points](#search-entry-points).
 - **DASH playback** — AAC 64/132/192 kbps, Hi-Res FLAC or Dolby, depending on the account's
   entitlements and the quality ceiling configured on the provider. Streams are handed to ffmpeg
   with the `Referer`, `Origin` and desktop `User-Agent` headers the CDN requires.
@@ -36,6 +37,24 @@ please follow Bilibili's terms of service.
 - **Bilibili audio** (`au` tracks) plays through the dedicated audio API. That endpoint usually
   offers a single bitrate, so the DASH quality options do not apply to audio tracks.
 
+## Search entry points
+
+Everything is explicit: a query that is not one of the forms below is an ordinary keyword search.
+
+| Query | Result |
+|---|---|
+| `晴天 周杰伦` | Keyword search of the Bilibili video index → tracks (duration filter, de-duplication, sorted by play count). |
+| `BV1xx411c7mD` (a full 12-character BV id) | That video as one track. If it belongs to an UP collection, the collection is returned next to it. |
+| `av170001` | The same by numeric `aid`. |
+| `BSEASON:7817533` (also `bseason:`) | The UP collection with that id, as a playlist. |
+| `https://space.bilibili.com/3546851714271831/lists/7817533?type=season` | The same, from a pasted collection link. The older `channel/collectiondetail?sid=<id>` link works too. |
+| `UP:3546851714271831` (or the UP's space URL `https://space.bilibili.com/3546851714271831`) | Every collection of that UP, as playlists. |
+
+Notes:
+
+- A bare number is never read as a collection id, so it cannot collide with a song title.
+- Multi-part videos are not expanded into one track per part yet; a video is one track.
+
 ## Requirements
 
 | Component | Requirement |
@@ -44,8 +63,8 @@ please follow Bilibili's terms of service.
 | `music-assistant-models` | 1.1.205 or newer (bundled with Music Assistant) |
 | Development | Python 3.14 and Docker (the dev container provides Music Assistant and ffmpeg) |
 
-Music Assistant 2.11 and newer install the provider from the **Marketplace** (community catalog)
-once the listing is live; the repository is prepared for it.
+Music Assistant 2.11 and newer install the provider from the **Marketplace** (community catalog);
+it has been listed since 2026-12-05 as version `0.1.0`.
 Music Assistant 2.10.x has no Marketplace: build the image with the repository's Dockerfile
 yourself. GitHub Actions no longer publishes images.
 
@@ -60,8 +79,9 @@ only). The short version:
 
 ### From the Marketplace (Music Assistant 2.11+)
 
-Music Assistant 2.11 adds a **Marketplace** with a community catalog. This provider is prepared
-for that catalog; see **[docs/MARKETPLACE.md](docs/MARKETPLACE.md)** for the listing status.
+Music Assistant 2.11 adds a **Marketplace** with a community catalog. **Bilibili** is listed
+there as version `0.1.0` (admitted 2026-12-05); see
+**[docs/MARKETPLACE.md](docs/MARKETPLACE.md)** for the listing and release process.
 
 The community catalog is opt-in. Open **Settings → Marketplace**, enable the community catalog
 and accept that its entries are checked against the rules but not tested or supported by the
@@ -124,9 +144,9 @@ script afterwards.
 ### After installing
 
 On Music Assistant 2.10, restart it and open **Settings → Providers → Add Provider → Bilibili**.
-On 2.11, add the provider from **Settings → Marketplace** once the listing is live, and choose a
-sign-in method there. QR login is recommended because it also grants access to your favorite
-folders; anonymous mode works for search and playback.
+On 2.11, add the provider from **Settings → Marketplace** and choose a sign-in method there. QR
+login is recommended because it also grants access to your favorite folders; anonymous mode works
+for search and playback.
 
 Home Assistant OS does not provide a way to inject providers into the Music Assistant add-on, so
 the add-on installation is not supported for 2.10 — see [docs/INSTALL.md](docs/INSTALL.md). The
