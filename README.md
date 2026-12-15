@@ -59,14 +59,14 @@ Notes:
 
 | Component | Requirement |
 |---|---|
-| Music Assistant | 2.10.7 or newer. 2.10 reached its final patch release (2.10.15); 2.11 is scheduled for 2026-12-16. |
+| Music Assistant | 2.10.7 or newer. 2.10.16 is the current 2.10 release (security fix for the JSON library); 2.11 is scheduled for 2026-12-16. |
 | `music-assistant-models` | 1.1.205 or newer (bundled with Music Assistant) |
 | Development | Python 3.14 and Docker (the dev container provides Music Assistant and ffmpeg) |
 
 Music Assistant 2.11 and newer install the provider from the **Marketplace** (community catalog);
 it has been listed since 2026-12-05 as version `0.1.0`.
-Music Assistant 2.10.x has no Marketplace: build the image with the repository's Dockerfile
-yourself. GitHub Actions no longer publishes images.
+Music Assistant 2.10.x has no Marketplace: pull the image published for the current 2.10 release
+or build it with the repository's Dockerfile.
 
 The provider is not a PyPI package. Music Assistant only discovers providers that live in
 `music_assistant/providers/<domain>/`; the Marketplace does that copy for you on 2.11, and the
@@ -90,23 +90,36 @@ stage badge); add it like any other music source. Music Assistant downloads the 
 GitHub, installs its requirements in a folder of its own and updates it when a new version is
 published. Marketplace installs need Music Assistant 2.11 or newer.
 
-### Music Assistant 2.10.x — build the image yourself
+### Music Assistant 2.10.x — use the published image or build it yourself
 
-Music Assistant 2.10 reached its final patch release (2.10.15) on 2026-12-02. Build the image
-from the repository:
+Music Assistant 2.10.16 (2026-12-10) fixes security issues in the JSON library it uses. An image
+with that base and this provider is published on GHCR:
 
-#### Option A — build the image
+```yaml
+services:
+  music-assistant:
+    image: ghcr.io/martinmc97/music-assistant:2.10.16-bili-b109357
+```
+
+- Public package, no registry login needed; multi-architecture (`linux/amd64`, `linux/arm64`).
+- The tag is `<ma-version>-bili-<7-character commit>`; `latest` currently points to the same
+  2.10.16 image.
+- Images are built on demand by the manual `docker-publish.yml` workflow, not on every push.
+- Older images (`2.10.15-bili-dec1137`, …) remain pullable; switch to the 2.10.16 image to get the
+  security fix. Update with `docker compose pull music-assistant && docker compose up -d`.
+
+#### Option A — build the image yourself
 
 ```bash
 git clone https://github.com/MartinMC97/bili-music-assistant-provider.git bilibili-ma-provider
 cd bilibili-ma-provider
 
-# MA_VERSION selects the upstream base image; 2.10.15 is the final 2.10 release.
-docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.15 \
-  -t music-assistant:2.10.15-bili .
+# MA_VERSION selects the upstream base image; 2.10.16 is the current 2.10 release.
+docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.16 \
+  -t music-assistant:2.10.16-bili .
 ```
 
-Then replace the `image:` of your existing service with `music-assistant:2.10.15-bili` and keep
+Then replace the `image:` of your existing service with `music-assistant:2.10.16-bili` and keep
 the rest of the configuration. The Dockerfile copies the provider into Music Assistant's provider
 directory, installs `segno==1.6.6`, and keeps the official entrypoint.
 
@@ -115,11 +128,6 @@ directory, installs `segno==1.6.6`, and keeps the official entrypoint.
 ```bash
 docker compose -f docker/compose.build.yml up -d
 ```
-
-Images published by GitHub Actions up to Music Assistant 2.10.15 are still pullable
-(`ghcr.io/martinmc97/music-assistant:<ma-version>-bili-<commit>`, for example
-`2.10.15-bili-dec1137`) but are no longer updated. Use them only if you already have one and do
-not want to build.
 
 #### Option B — drop it into a running container (quick test)
 
@@ -156,8 +164,8 @@ the add-on installation is not supported for 2.10 — see [docs/INSTALL.md](docs
 
 - **Marketplace (2.11+):** Music Assistant updates installed community providers by itself
   (Settings → Marketplace → Installed).
-- **2.10.x self-built image:** rebuild the image with the same command and run
-  `docker compose up -d`.
+- **2.10.x image:** `docker compose pull music-assistant && docker compose up -d`; build it again
+  with the same command when you change code.
 
 Provider updates do not touch the `/data` volume. Music Assistant migrates its own database at
 start-up, so back up the data directory before upgrading Music Assistant itself.

@@ -44,11 +44,11 @@
 
 | 组件 | 要求 |
 |---|---|
-| Music Assistant | 2.10.7 及以上。2.10 的最终补丁版是 2.10.15；2.11 计划于 2026-12-16 发布。 |
+| Music Assistant | 2.10.7 及以上。2.10 当前版本是 2.10.16（修复了 JSON 库的安全问题）；2.11 计划于 2026-12-16 发布。 |
 | `music-assistant-models` | 1.1.205 及以上（随 Music Assistant 一起安装） |
 | 开发环境 | Python 3.14 和 Docker（dev 容器内自带 Music Assistant 与 ffmpeg） |
 
-Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装本 provider；自 2026-12-05 起已上架，当前版本 `0.1.0`。2.10.x 没有 Marketplace，需要用仓库里的 Dockerfile 自己构建镜像；GitHub Actions 不再发布镜像。
+Music Assistant 2.11 及以上从 **Marketplace**（community catalog）安装本 provider；自 2026-12-05 起已上架，当前版本 `0.1.0`。2.10.x 没有 Marketplace，可以直接拉取当前 2.10 版本对应的镜像，或用仓库里的 Dockerfile 自己构建。
 
 本 provider 不是 PyPI 包，MA 只会扫描 `music_assistant/providers/<domain>/` 下的目录；2.11 由 Marketplace 代劳，2.10 由 Dockerfile 完成。
 
@@ -62,30 +62,39 @@ Music Assistant 2.11 新增了 **Marketplace**（应用市场），其中包含 
 
 社区目录默认关闭。打开 **设置 → Marketplace**，启用社区目录，并确认「条目会按规则检查，但官方不测试、不提供支持、风险自担」。之后 **Bilibili** 会以 **Community** 徽章（以及 **Alpha** 阶段徽章）出现，像普通音乐源一样添加即可。Marketplace 安装需要 Music Assistant 2.11 及以上；2.10 没有 Marketplace，请用下面的方式。
 
-### Music Assistant 2.10.x：自己构建镜像
+### Music Assistant 2.10.x：使用预构建镜像或自己构建
 
-Music Assistant 2.10 的最终补丁版是 2.10.15（2026-12-02 发布）。用仓库里的 Dockerfile 构建：
+Music Assistant 2.10.16（2026-12-10 发布）修复了 JSON 库的安全问题。对应基础镜像 + 本 provider 的镜像已发布到 GHCR：
 
-#### 方式 A：构建镜像
+```yaml
+services:
+  music-assistant:
+    image: ghcr.io/martinmc97/music-assistant:2.10.16-bili-b109357
+```
+
+- 公开包，不需要登录；多架构（`linux/amd64`、`linux/arm64`）。
+- 标签格式 `<ma-version>-bili-<7 位 commit>`；`latest` 当前也指向这个 2.10.16 镜像。
+- 镜像只在手动触发 `docker-publish.yml` 时构建，不随 push 自动发布。
+- 旧镜像（`2.10.15-bili-dec1137` 等）仍可拉取；要拿到安全修复请换到 2.10.16 镜像。升级：`docker compose pull music-assistant && docker compose up -d`。
+
+#### 方式 A：自己构建镜像
 
 ```bash
 git clone https://github.com/MartinMC97/bili-music-assistant-provider.git bilibili-ma-provider
 cd bilibili-ma-provider
 
-# MA_VERSION 决定上游基础镜像；2.10.15 是 2.10 的最终版本
-docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.15 \
-  -t music-assistant:2.10.15-bili .
+# MA_VERSION 决定上游基础镜像；2.10.16 是当前 2.10 版本
+docker build -f docker/Dockerfile --build-arg MA_VERSION=2.10.16 \
+  -t music-assistant:2.10.16-bili .
 ```
 
-然后把 compose 里的 `image:` 换成 `music-assistant:2.10.15-bili`，其它配置保持不变。Dockerfile 会把 provider 复制进 MA 的 provider 目录、安装 `segno==1.6.6`，并保留官方 ENTRYPOINT。
+然后把 compose 里的 `image:` 换成 `music-assistant:2.10.16-bili`，其它配置保持不变。Dockerfile 会把 provider 复制进 MA 的 provider 目录、安装 `segno==1.6.6`，并保留官方 ENTRYPOINT。
 
 只想临时起一个带 provider 的实例时，也可以一步完成：
 
 ```bash
 docker compose -f docker/compose.build.yml up -d
 ```
-
-GitHub Actions 在 Music Assistant 2.10.15 之前发布的镜像仍可拉取（`ghcr.io/martinmc97/music-assistant:<ma-version>-bili-<commit>`，例如 `2.10.15-bili-dec1137`），但不再更新；已有镜像可以直接用，否则请自己构建。
 
 #### 方式 B：塞进运行中的容器（快速试玩）
 
@@ -112,7 +121,7 @@ Home Assistant OS 的 2.10 Add-on 没有注入 provider 的入口，因此不支
 ### 更新
 
 - **Marketplace（2.11+）：** MA 会自动更新已安装的社区 provider（设置 → Marketplace → Installed）。
-- **2.10.x 自建镜像：** 重新执行构建命令，然后 `docker compose up -d`。
+- **2.10.x 镜像：** `docker compose pull music-assistant && docker compose up -d`；改代码时重新执行构建命令。
 
 provider 更新不影响 `/data`。MA 启动时会自动迁移自己的数据库；升级 MA 本身之前建议先备份数据目录。
 

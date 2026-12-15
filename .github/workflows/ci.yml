@@ -26,9 +26,8 @@ jobs:
           persist-credentials: false
 
       # Mirrors the checks music-assistant/server runs on a provider: ruff (select ALL +
-      # ruff format), mypy in strict mode, codespell and pytest. 2.10.15 is the final
-      # patch release of the 2.10 line.
-      - name: Lint and test (MA 2.10.15)
+      # ruff format), mypy in strict mode, codespell and pytest.
+      - name: Lint and test (MA 2.10.16)
         shell: bash
         run: |
           docker run --rm \
@@ -36,7 +35,7 @@ jobs:
             -w /workspace \
             -e PYTHONDONTWRITEBYTECODE=1 \
             --entrypoint sh \
-            ghcr.io/music-assistant/server:2.10.15 \
+            ghcr.io/music-assistant/server:2.10.16 \
             -c "set -eu
               /app/venv/bin/uv pip install -q --python /app/venv/bin/python \
                 ruff==0.15.22 mypy==2.3.0 codespell==2.4.3 \
