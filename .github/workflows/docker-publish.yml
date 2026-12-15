@@ -1,0 +1,129 @@
+name: Build a Music Assistant image with the provider
+
+# Manual only. Music Assistant 2.11 and newer install the provider from the
+# Marketplace (community catalog), so no image is built automatically. The 2.10
+# line has no Marketplace and needs an image with the provider baked in; run this
+# from the Actions tab (or `gh workflow run docker-publish.yml`) with the upstream
+# Music Assistant tag to use as the base.
+on:
+  workflow_dispatch:
+    inputs:
+      ma_version:
+        description: "Upstream Music Assistant tag to use as the base image (e.g. 2.10.16)"
+        required: true
+        default: "2.10.16"
+      tag_latest:
+        description: "Also move the latest tag to the image built here"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/music-assistant
+
+jobs:
+  build:
+    name: Build linux/amd64,linux/arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Resolve the version and the revision
+        id: vars
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.ma_version }}
+        run: |
+          set -euo pipefail
+          version="${REQUESTED#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a stable x.y.z release"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Base image: ghcr.io/music-assistant/server:${version}"
+
+      - name: Check the base image exists
+        shell: bash
+        env:
+          VERSION: ${{ steps.vars.outputs.version }}
+        run: docker buildx imagetools inspect "ghcr.io/music-assistant/server:${VERSION}" >/dev/null
+
+      - name: Normalise the image name
+        id: image
+        shell: bash
+        run: echo "name=${REGISTRY}/${IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve the tags
+        id: tags
+        shell: bash
+        env:
+          VERSION: ${{ steps.vars.outputs.version }}
+          SHORT: ${{ steps.vars.outputs.short }}
+          LATEST: ${{ inputs.tag_latest }}
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          set -euo pipefail
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE}:${VERSION}-bili-${SHORT}"
+            if [ "${LATEST}" = "true" ]; then
+              echo "${IMAGE}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            MA_VERSION=${{ steps.vars.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: true
+          sbom: true
+
+      - name: Verify the published manifest
+        shell: bash
+        env:
+          REF: ${{ steps.image.outputs.name }}:${{ steps.vars.outputs.version }}-bili-${{ steps.vars.outputs.short }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect "$REF" | tee /tmp/manifest.txt
+          grep -q "linux/amd64" /tmp/manifest.txt
+          grep -q "linux/arm64" /tmp/manifest.txt
+          {
+            echo "### Image"
+            echo ""
+            echo '```'
+            echo "$REF"
+            echo '```'
+            echo ""
+            echo "MA base: \`${{ steps.vars.outputs.version }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

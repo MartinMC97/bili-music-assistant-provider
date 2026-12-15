@@ -2,7 +2,7 @@
 
 本文面向「拿到这个 repo、想装到自己 MA 实例」的用户。
 
-> 适用版本：**Music Assistant 2.10.7+**。2.10 的最终补丁版是 **2.10.15**；2.11 计划于 **2026-12-16** 发布，2.11 起从 Marketplace 安装，不再需要本文的镜像方式。
+> 适用版本：**Music Assistant 2.10.7+**。2.10 当前版本是 **2.10.16**（修复 JSON 库安全问题）；2.11 计划于 **2026-12-16** 发布，2.11 起从 Marketplace 安装，不再需要本文的镜像方式。
 > 更老的版本没有 `StreamDetails.extra_input_args`，会加载失败。
 > 只支持流式播放：不下载、不落盘、不绕过会员/付费内容。请遵守 B 站服务条款，仅个人使用。
 
@@ -34,16 +34,26 @@ MA 发现 provider 的规则是：**只扫描 `music_assistant/providers/<domain
 
 ## 方式 A：构建自带 provider 的 Docker 镜像（2.10.x 用，持久）
 
-适合 2.10 长期使用，MA 重建/升级后仍然保留。GitHub Actions 已停止发布镜像，需要自己构建。
+适合 2.10 长期使用，MA 重建/升级后仍然保留。
+
+**直接用 GHCR 上 2.10.16 的预构建镜像**（公开包，无需登录；2.10.16 修复了 JSON 库的安全问题）：
+
+```bash
+docker pull ghcr.io/martinmc97/music-assistant:2.10.16-bili-b109357
+```
+
+标签格式为 `<ma-version>-bili-<7 位 commit>`；`latest` 当前也指向该镜像。镜像只在手动触发 `docker-publish.yml` 时构建（不随 push 自动发布）。把 compose 里的 `image:` 换成上面的地址即可，其余配置不变；升级用 `docker compose pull music-assistant && docker compose up -d`。
+
+自己构建（改代码时）：
 
 ```bash
 git clone https://github.com/MartinMC97/bili-music-assistant-provider.git bilibili-ma-provider
 cd bilibili-ma-provider
 
-# 默认基于 2.10.15；如果自己的 MA 是 2.10.7，把 build-arg 改成 2.10.7
+# 默认基于 2.10.16；如果自己的 MA 是 2.10.7，把 build-arg 改成 2.10.7
 docker build -f docker/Dockerfile \
-  --build-arg MA_VERSION=2.10.15 \
-  -t music-assistant:2.10.15-bili .
+  --build-arg MA_VERSION=2.10.16 \
+  -t music-assistant:2.10.16-bili .
 ```
 
 然后把你现有 compose 里的 `image:` 换掉（**其它配置保持不动**）：
@@ -51,7 +61,7 @@ docker build -f docker/Dockerfile \
 ```yaml
 services:
   music-assistant:
-    image: music-assistant:2.10.15-bili
+    image: music-assistant:2.10.16-bili
     # 原来的 ports / volumes / environment / network_mode 都保留
 ```
 
@@ -65,7 +75,7 @@ docker compose up -d
 docker run -d --name music-assistant \
   -p 8095:8095 \
   -v /path/to/ma-data:/data \
-  music-assistant:2.10.15-bili
+  music-assistant:2.10.16-bili
 ```
 
 这个镜像会：
@@ -74,7 +84,7 @@ docker run -d --name music-assistant \
 - 预装 `segno==1.6.6`（二维码登录用）；
 - 保留官方镜像的 ENTRYPOINT，`--data-dir /data` 等参数不变。
 
-GitHub Actions 在 Music Assistant 2.10.15 之前发布的镜像仍可拉取（`ghcr.io/martinmc97/music-assistant:<ma-version>-bili-<commit>`，例如 `2.10.15-bili-dec1137`），但不再更新；已有镜像可以直接用，否则按上面的命令自己构建。
+旧镜像（如 `2.10.15-bili-dec1137`）仍可拉取，但不再更新；请使用 2.10.16 镜像以获得安全修复。
 
 ---
 
@@ -101,7 +111,7 @@ docker exec music-assistant /app/venv/bin/python -c \
 ```yaml
 services:
   music-assistant:
-    image: ghcr.io/music-assistant/server:2.10.15
+    image: ghcr.io/music-assistant/server:2.10.16
     environment:
       PYTHONDONTWRITEBYTECODE: "1"   # 只读挂载时避免写 __pycache__ 报错
     volumes:
@@ -240,7 +250,7 @@ docker logs --tail=200 music-assistant 2>&1 | grep -iE "bilibili|error|traceback
 | 方式 | 升级 | 卸载 |
 |---|---|---|
 | Marketplace（2.11+） | MA 自动更新，或在 Marketplace 里手动更新 | Marketplace 里 Remove，再删实例 |
-| A. 自定义镜像（2.10） | 重新 build，`compose up -d` | 换回官方镜像 + 删实例 |
+| A. 自定义/预构建镜像（2.10） | `docker compose pull && up -d`，或重新 build | 换回官方镜像 + 删实例 |
 | B. bind mount | `git pull` + 重启容器 | 删 compose 挂载 + 重启 |
 | C. venv | 重跑 `install_venv.py --force` | `uninstall_venv.py --yes` |
 | D. HAOS 2.10 | 不支持 | — |
