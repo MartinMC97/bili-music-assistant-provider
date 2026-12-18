@@ -777,6 +777,39 @@ async def test_artist_top_tracks_uses_tracks_seen_in_session() -> None:
     assert await provider.get_artist_toptracks("") == []
 
 
+async def test_artist_top_tracks_sorted_by_play_count() -> None:
+    """Artist top tracks sort by play count; ties keep first-seen order, unknown last."""
+    views: dict[str, dict[str, Any]] = {}
+    for bvid, play in (
+        ("BV1AAAAAA001", None),
+        ("BV1BBBBBB002", 100),
+        ("BV1CCCCCC003", 100),
+        ("BV1DDDDDD004", 500),
+    ):
+        view = multipart_video_view()
+        view["bvid"] = bvid
+        view["title"] = f"Video {bvid}"
+        if play is None:
+            view.pop("stat", None)
+        else:
+            view["stat"] = {"view": play}
+        views[bvid] = view
+    provider, _ = await make_provider(client=FakeClient(view_data_by_bvid=views))
+
+    for bvid in views:
+        await provider.get_playlist_tracks(f"video:{bvid}", 0)
+
+    tracks = await provider.get_artist_toptracks("102499809")
+
+    assert [track.item_id for track in tracks] == [
+        "BV1DDDDDD004",  # 500 plays
+        "BV1BBBBBB002",  # 100 plays, seen first
+        "BV1CCCCCC003",  # 100 plays, seen later
+        "BV1AAAAAA001",  # unknown play count
+    ]
+    assert [track.metadata.popularity for track in tracks] == [500, 100, 100, None]
+
+
 def single_part_video_view() -> dict[str, Any]:
     """Build a one-part view payload."""
     return {

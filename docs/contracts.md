@@ -247,6 +247,7 @@ class BilibiliProvider(MusicProvider):
 - UP 主作为 `artist`：`_remember_artist_track` 跳过 `bvid#cid` 分 P；多 P 播放列表加载时
   改为记住其首 P 单集（`_video_playlist_tracks`），关键词搜索命中多 P 时也记住其首 P 单集。
   `get_artist_toptracks` 返回这些单集（不请求 B 站投稿列表，实测空间投稿接口 -352 风控），
+  按 `metadata.popularity` 降序（稳定排序：同播放量保持首次出现顺序，未知播放量排后），
   让艺人页可播放；未知 UP 或重启后未重新加载曲目时为空。
 
 错误翻译：

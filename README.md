@@ -72,7 +72,8 @@ added to the queue or favorited.
   first-part single track per video; they cannot nest a playlist. Open the playlist through
   search to choose another part.
 - The UP artist page's Top tracks lists one first-part single per multi-part video seen for
-  that UP in the current session (Bilibili blocks the UP upload listing).
+  that UP in the current session, ordered by the video's play count (ties keep their
+  first-seen order; unknown counts sort last; Bilibili blocks the UP upload listing).
 
 ## Requirements
 

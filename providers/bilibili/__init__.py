@@ -586,18 +586,24 @@ class BilibiliProvider(MusicProvider):
 
     async def get_artist_toptracks(self, prov_artist_id: str) -> list[Track]:
         """
-        Return the UP owner's tracks seen in this session.
+        Return the UP owner's tracks seen in this session, most played first.
 
         Bilibili's UP upload listing is protected by anti-abuse checks, so there is no
         reliable artist catalogue to fetch.  Returning the tracks already fetched for
         this UP keeps the artist page playable (for example after opening a multi-part
-        video playlist) without extra API requests.
+        video playlist) without extra API requests.  Ties keep their first-seen order;
+        tracks without a known play count sort last.
         """
         artist_id = str(prov_artist_id or "").strip()
         if not artist_id:
             return []
         known = self._artist_tracks.get(artist_id)
-        return list(known.values()) if known else []
+        if not known:
+            return []
+        tracks = list(known.values())
+        # sort() is stable: equal play counts keep their first-seen order.
+        tracks.sort(key=_popularity, reverse=True)
+        return tracks
 
     # ------------------------------------------------------------------
     # playback
