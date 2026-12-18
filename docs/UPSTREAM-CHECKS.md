@@ -12,7 +12,7 @@
 | `mypy` strict（`disallow_untyped_defs` 等，`files = providers/bilibili + tests`） | mypy 2.3.0（官方 pin） | ✅ 0 errors |
 | `codespell` | 2.4.3（官方 pin） | ✅ 全绿 |
 | provider conventions（本地复刻官方 4 个脚本，见下） | `scripts/check_provider_conventions.py` | ✅ 全绿 |
-| `pytest`（离线，`tests/providers/bilibili/`） | pytest + pytest-asyncio | ✅ 248 passed, 1 skipped |
+| `pytest`（离线，`tests/providers/bilibili/`） | pytest + pytest-asyncio | ✅ 249 passed, 1 skipped |
 
 `provider conventions` 复刻了官方 pre-commit 里的四条规则：
 

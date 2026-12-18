@@ -233,6 +233,9 @@ Known limitations:
 - Multi-part videos become a playlist only when looked up directly (BV/av id or video URL).
   Keyword search, favorite folders and UP collections keep one track per video and play the
   first part; open the playlist through the BV id/URL to choose another part.
+- UP owners are exposed as artists, but Bilibili blocks the UP upload listing: the artist page
+  only lists the tracks already fetched for that UP in the current session (e.g. the parts of
+  the video you just opened) and makes them playable, without extra requests.
 - No bangumi/OGV episodes; those entries are skipped in favorite folders.
 - Only UP collections are exposed: "series" lists are not supported, and full UP upload lists are
   blocked by Bilibili's anti-abuse limits (in practice rarely reachable).

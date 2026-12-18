@@ -370,6 +370,7 @@ async def test_setup_returns_provider_with_expected_features() -> None:
         ProviderFeature.LIBRARY_PLAYLISTS,
         ProviderFeature.RECOMMENDATIONS,
         ProviderFeature.BROWSE,
+        ProviderFeature.ARTIST_TOPTRACKS,
     }
 
 
@@ -746,6 +747,25 @@ async def test_get_video_playlist_rejects_invalid_id() -> None:
 
     with pytest.raises(MediaNotFoundError):
         await provider.get_playlist("video:not-a-bv")
+
+
+async def test_artist_top_tracks_uses_tracks_seen_in_session() -> None:
+    """Opening an UP owner's artist page can play the parts that were just fetched."""
+    client = FakeClient(view_data=multipart_video_view())
+    provider, _ = await make_provider(client=client)
+
+    assert await provider.get_artist_toptracks("102499809") == []
+
+    await provider.get_playlist_tracks("video:BV1gvm2zQEbs", 0)
+    tracks = await provider.get_artist_toptracks("102499809")
+
+    assert [track.item_id for track in tracks] == [
+        "BV1gvm2zQEbs#44487148059",
+        "BV1gvm2zQEbs#44487411754",
+    ]
+    assert [track.name for track in tracks] == ["Vice City FM", "Flash FM"]
+    assert await provider.get_artist_toptracks("999999") == []
+    assert await provider.get_artist_toptracks("") == []
 
 
 async def test_search_honours_search_limit_config() -> None:

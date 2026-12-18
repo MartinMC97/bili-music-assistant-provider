@@ -67,7 +67,11 @@ SUPPORTED_FEATURES = {
     ProviderFeature.LIBRARY_PLAYLISTS,
     ProviderFeature.RECOMMENDATIONS,
     ProviderFeature.BROWSE,
+    ProviderFeature.ARTIST_TOPTRACKS,
 }
+
+#: Remember at most this many tracks per UP owner for its artist page.
+_ARTIST_TRACKS_MAX: Final = 200
 
 #: Bilibili video id: ``BV`` + 10 case-sensitive characters, or ``av<aid>``.
 _VIDEO_ID_RE: Final = re.compile(r"(?:BV[0-9A-Za-z]{10}|av\d+)", re.IGNORECASE)
@@ -395,6 +399,8 @@ class BilibiliProvider(MusicProvider):
         self._user_name: str = ""
         self._mid: int = 0
         self._artist_names: dict[str, str] = {}
+        # UP owner id -> {track item_id: Track} seen in this session (artist page)
+        self._artist_tracks: dict[str, dict[str, Track]] = {}
         # CDN host -> (healthy, monotonic expiry)
         self._cdn_health: dict[str, tuple[bool, float]] = {}
         # Payload caches (view / collection / UP name / favorite tracks) live in the
@@ -435,6 +441,7 @@ class BilibiliProvider(MusicProvider):
         client = self._client
         self._client = None
         self._artist_names.clear()
+        self._artist_tracks.clear()
         self._cdn_health.clear()
         if client is not None:
             await client.close()
@@ -564,6 +571,21 @@ class BilibiliProvider(MusicProvider):
                 )
             },
         )
+
+    async def get_artist_toptracks(self, prov_artist_id: str) -> list[Track]:
+        """
+        Return the UP owner's tracks seen in this session.
+
+        Bilibili's UP upload listing is protected by anti-abuse checks, so there is no
+        reliable artist catalogue to fetch.  Returning the tracks already fetched for
+        this UP keeps the artist page playable (for example after opening a multi-part
+        video playlist) without extra API requests.
+        """
+        artist_id = str(prov_artist_id or "").strip()
+        if not artist_id:
+            return []
+        known = self._artist_tracks.get(artist_id)
+        return list(known.values()) if known else []
 
     # ------------------------------------------------------------------
     # playback
@@ -998,13 +1020,29 @@ class BilibiliProvider(MusicProvider):
         )
 
     def _remember_artist_names(self, items: Iterable[Any]) -> None:
-        """Remember UP-owner ids/names so get_artist can answer from memory."""
+        """Remember UP-owner names and tracks so artist pages can answer from memory."""
         for item in items:
             for artist in getattr(item, "artists", None) or ():
                 artist_id = str(getattr(artist, "item_id", "") or "").strip()
                 name = str(getattr(artist, "name", "") or "").strip()
                 if artist_id and name:
                     self._artist_names.setdefault(artist_id, name)
+            if isinstance(item, Track):
+                self._remember_artist_track(item)
+
+    def _remember_artist_track(self, track: Track) -> None:
+        """Remember *track* under each of its artist ids, capped per artist."""
+        item_id = str(track.item_id or "").strip()
+        if not item_id:
+            return
+        for artist in track.artists or ():
+            artist_id = str(getattr(artist, "item_id", "") or "").strip()
+            if not artist_id:
+                continue
+            known = self._artist_tracks.setdefault(artist_id, {})
+            known[item_id] = track
+            while len(known) > _ARTIST_TRACKS_MAX:
+                known.pop(next(iter(known)))
 
     def _duration_allowed(self, duration: float) -> bool:
         """
