@@ -72,6 +72,14 @@ SUPPORTED_FEATURES = {
 #: Bilibili video id: ``BV`` + 10 case-sensitive characters, or ``av<aid>``.
 _VIDEO_ID_RE: Final = re.compile(r"(?:BV[0-9A-Za-z]{10}|av\d+)", re.IGNORECASE)
 
+#: Bilibili video URL. Music Assistant replaces ``/`` with a space in search
+#: queries, so both the raw URL and that normalized form have to match.
+_VIDEO_URL_RE: Final = re.compile(
+    r"(?:https?\s*:\s*)?(?:[\w-]+\.)*bilibili\.com[/\s]+video[/\s]+"
+    r"(BV[0-9A-Za-z]{10}|av\d+)",
+    re.IGNORECASE,
+)
+
 #: A playurl URL carries its own expiry timestamp; without one, stay conservative.
 _DEFAULT_STREAM_EXPIRATION: Final = 600
 
@@ -117,6 +125,16 @@ def _as_bool(value: Any, default: bool = False) -> bool:
     if isinstance(value, str):
         return value.strip().lower() in ("1", "true", "yes", "on")
     return bool(value)
+
+
+def _video_id_from_query(query: str) -> str | None:
+    """Return the video id for a BV/av id or a Bilibili video URL."""
+    text = str(query or "").strip()
+    if _VIDEO_ID_RE.fullmatch(text):
+        return text
+    normalised = text.replace("/", " ").replace("'", "")
+    match = _VIDEO_URL_RE.search(normalised)
+    return match.group(1) if match else None
 
 
 def _host(url: str) -> str:
@@ -482,10 +500,13 @@ class BilibiliProvider(MusicProvider):
         explicit = await self._search_explicit(query, media_types)
         if explicit is not None:
             return explicit
+        video_id = _video_id_from_query(query)
+        if video_id is not None:
+            if MediaType.TRACK not in media_types and MediaType.PLAYLIST not in media_types:
+                return SearchResults()
+            return await self._search_video_id(video_id, media_types)
         if MediaType.TRACK not in media_types:
             return SearchResults()
-        if _VIDEO_ID_RE.fullmatch(query):
-            return await self._search_video_id(query, media_types)
         return await self._search_keyword(query, limit)
 
     async def get_track(self, prov_track_id: str) -> Track:
@@ -624,7 +645,21 @@ class BilibiliProvider(MusicProvider):
             raise self._translate_error(err) from err
 
     async def get_playlist(self, prov_playlist_id: str) -> Playlist:
-        """Return a favorite folder (``fav:``) or a collection (``season:``)."""
+        """Return a favorite folder, a collection or a multi-part video playlist."""
+        video_id = parsers.video_playlist_id(prov_playlist_id)
+        if video_id is not None:
+            if not _VIDEO_ID_RE.fullmatch(video_id):
+                raise MediaNotFoundError(f"Invalid Bilibili video playlist id: {prov_playlist_id}")
+            try:
+                data = await self._view(video_id)
+            except BiliApiError as err:
+                raise self._translate_error(err) from err
+            playlist = parsers.parse_video_playlist(data, self.instance_id)
+            if playlist is None:
+                raise MediaNotFoundError(
+                    f"Bilibili video playlist is unavailable: {prov_playlist_id}"
+                )
+            return playlist
         season_id = collections.season_id_from_item_id(prov_playlist_id)
         if season_id is not None:
             try:
@@ -644,7 +679,17 @@ class BilibiliProvider(MusicProvider):
     async def get_playlist_tracks(
         self, prov_playlist_id: str, page: int = 0
     ) -> Sequence[PlaylistPlayableItem]:
-        """Return one page of a favorite folder's or a collection's tracks."""
+        """Return one page of a favorite folder's, collection's or video playlist's tracks."""
+        video_id = parsers.video_playlist_id(prov_playlist_id)
+        if video_id is not None:
+            if not _VIDEO_ID_RE.fullmatch(video_id):
+                raise MediaNotFoundError(f"Invalid Bilibili video playlist id: {prov_playlist_id}")
+            try:
+                tracks = await self._video_playlist_tracks(video_id, page)
+            except BiliApiError as err:
+                raise self._translate_error(err) from err
+            self._remember_artist_names(tracks)
+            return tracks
         season_id = collections.season_id_from_item_id(prov_playlist_id)
         if season_id is not None:
             try:
@@ -1087,6 +1132,27 @@ class BilibiliProvider(MusicProvider):
             return None
         return await self._collection_playlist(season_id)
 
+    async def _video_playlist_tracks(self, video_id: str, page: int) -> list[Track]:
+        """Return one page of a multi-part video's part tracks."""
+        data = await self._view(video_id)
+        try:
+            base = parsers.parse_view(data, self.instance_id)
+        except ValueError as err:
+            raise MediaNotFoundError(f"Bilibili video {video_id} has no usable metadata") from err
+        pages = [
+            page_data for page_data in (data.get("pages") or []) if isinstance(page_data, dict)
+        ]
+        start = max(int(page), 0) * constants.VIDEO_PLAYLIST_PAGE_SIZE
+        selected = pages[start : start + constants.VIDEO_PLAYLIST_PAGE_SIZE]
+        tracks: list[Track] = []
+        for offset, page_data in enumerate(selected):
+            track = parsers.parse_page_track(data, page_data, base, self.instance_id)
+            if track is None:
+                continue
+            track.position = start + offset + 1
+            tracks.append(track)
+        return tracks
+
     # ------------------------------------------------------------------
     # search / lookup
     # ------------------------------------------------------------------
@@ -1126,14 +1192,12 @@ class BilibiliProvider(MusicProvider):
         query: str,
         media_types: list[MediaType],
     ) -> SearchResults:
-        """Return one BV/av video and, when it has one, its collection."""
+        """Return a video track, or a playlist for a multi-part video."""
         try:
             data = await self._view(query)
             track = parsers.parse_view(data, self.instance_id)
         except ValueError as err:
             raise MediaNotFoundError(f"Bilibili video {query} has no usable metadata") from err
-        # Keep this branch deliberately single-track; multi-part expansion
-        # lives on its own feature branch and is not part of this change.
         item_id = f"av{query[2:]}" if query.lower().startswith("av") else query
         track.item_id = item_id
         for mapping in track.provider_mappings:
@@ -1142,7 +1206,19 @@ class BilibiliProvider(MusicProvider):
         # A video that belongs to a collection also surfaces the collection,
         # so the user can open the whole list from the same search.
         playlists: list[Playlist] = []
+        tracks: list[Track] = [track] if MediaType.TRACK in media_types else []
         if MediaType.PLAYLIST in media_types:
+            pages = data.get("pages")
+            is_multipart = (
+                isinstance(pages, list) and sum(1 for page in pages if isinstance(page, dict)) > 1
+            )
+            if is_multipart:
+                playlist = parsers.parse_video_playlist(data, self.instance_id)
+                if playlist is not None:
+                    playlists.append(playlist)
+                    # A multi-part video is exposed as a playlist; do not also
+                    # return the whole video as one flat track.
+                    tracks = []
             try:
                 collection = await self._collection_from_view(data)
             except BiliApiError, MediaNotFoundError, MusicAssistantError:
@@ -1150,7 +1226,7 @@ class BilibiliProvider(MusicProvider):
             else:
                 if collection is not None:
                     playlists.append(collection)
-        return SearchResults(tracks=[track], playlists=playlists)
+        return SearchResults(tracks=tracks, playlists=playlists)
 
     async def _search_keyword(self, query: str, limit: int) -> SearchResults:
         """Search the Bilibili video index and map the hits to tracks."""

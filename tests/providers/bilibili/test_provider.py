@@ -209,7 +209,7 @@ class FakeClient:
 
 if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
-    from music_assistant_models.media_items import Track
+    from music_assistant_models.media_items import Playlist, Track
     from music_assistant_models.provider import ProviderManifest
 
 
@@ -603,6 +603,149 @@ async def test_search_by_bvid_returns_single_video_track() -> None:
     assert result.tracks[0].item_id == "BV1AWTY6HEPr"
     assert client.view_calls == 1
     assert client.calls == [("view", "BV1AWTY6HEPr")]
+
+
+def multipart_video_view() -> dict[str, Any]:
+    """Build a two-part view payload with a valid BV id."""
+    return {
+        "bvid": "BV1gvm2zQEbs",
+        "aid": 117794091828147,
+        "title": "【2026年度最佳】全电台共69小时，双语字幕",  # noqa: RUF001 - Chinese test data
+        "pic": "//i0.hdslb.com/bfs/archive/cover.jpg",
+        "desc": "鸣谢：出品方",  # noqa: RUF001 - Chinese test data
+        "duration": 250285,
+        "pubdate": 1797475164,
+        "owner": {"mid": 102499809, "name": "来一瓶82年的拉菲好嘛"},
+        "stat": {"view": 12959},
+        "pages": [
+            {"cid": 44487148059, "page": 1, "part": "Vice City FM", "duration": 22137},
+            {"cid": 44487411754, "page": 2, "part": "Flash FM", "duration": 19646},
+        ],
+    }
+
+
+async def test_search_multipart_bv_returns_playlist() -> None:
+    """A multi-part video is a playlist when playlists are requested."""
+    client = FakeClient(view_data=multipart_video_view())
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search("BV1gvm2zQEbs", [MediaType.TRACK, MediaType.PLAYLIST])
+
+    assert list(result.tracks) == []
+    assert [playlist.item_id for playlist in result.playlists] == ["video:BV1gvm2zQEbs"]
+    playlist = cast("Playlist", result.playlists[0])
+    assert playlist.name == "【2026年度最佳】全电台共69小时，双语字幕"  # noqa: RUF001
+    assert playlist.owner == "来一瓶82年的拉菲好嘛"
+    assert playlist.metadata.description == "鸣谢：出品方"  # noqa: RUF001
+    assert client.calls == [("view", "BV1gvm2zQEbs")]
+
+
+async def test_search_multipart_bv_with_playlists_only() -> None:
+    """Playlist-only search still finds the multi-part video playlist."""
+    client = FakeClient(view_data=multipart_video_view())
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search("BV1gvm2zQEbs", [MediaType.PLAYLIST])
+
+    assert list(result.tracks) == []
+    assert [playlist.item_id for playlist in result.playlists] == ["video:BV1gvm2zQEbs"]
+
+
+async def test_search_single_part_bv_stays_track() -> None:
+    """A single-part video remains a track even when playlists are requested."""
+    view_data = {
+        "bvid": "BV1GJ411x7h7",
+        "aid": 1,
+        "title": "Never Gonna Give You Up",
+        "pic": "//i0.hdslb.com/bfs/archive/cover.jpg",
+        "duration": 213,
+        "pubdate": 1,
+        "owner": {"mid": 42, "name": "UP"},
+        "stat": {"view": 10},
+        "pages": [{"cid": 111, "page": 1, "part": "MV", "duration": 213}],
+    }
+    client = FakeClient(view_data=view_data)
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search("BV1GJ411x7h7", [MediaType.TRACK, MediaType.PLAYLIST])
+
+    assert [track.item_id for track in result.tracks] == ["BV1GJ411x7h7"]
+    assert list(result.playlists) == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "https://www.bilibili.com/video/BV1gvm2zQEbs/",
+        "https://www.bilibili.com/video/BV1gvm2zQEbs/?spm_id_from=333.1007",
+        "https://m.bilibili.com/video/BV1gvm2zQEbs",
+        # the form Music Assistant passes to providers (it replaces "/" with " ")
+        "https:  www.bilibili.com video BV1gvm2zQEbs",
+    ],
+)
+async def test_search_video_url_returns_playlist(query: str) -> None:
+    """A pasted video URL is treated as a direct lookup of the video."""
+    client = FakeClient(view_data=multipart_video_view())
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search(query, [MediaType.TRACK, MediaType.PLAYLIST])
+
+    assert list(result.tracks) == []
+    assert [playlist.item_id for playlist in result.playlists] == ["video:BV1gvm2zQEbs"]
+    assert client.calls == [("view", "BV1gvm2zQEbs")]
+
+
+async def test_get_video_playlist_and_tracks() -> None:
+    """``video:`` ids resolve to the playlist and page its part tracks."""
+    client = FakeClient(view_data=multipart_video_view())
+    provider, _ = await make_provider(client=client)
+
+    playlist = await provider.get_playlist("video:BV1gvm2zQEbs")
+    assert playlist.item_id == "video:BV1gvm2zQEbs"
+    assert playlist.name == "【2026年度最佳】全电台共69小时，双语字幕"  # noqa: RUF001
+    assert playlist.owner == "来一瓶82年的拉菲好嘛"
+
+    tracks = await provider.get_playlist_tracks("video:BV1gvm2zQEbs", 0)
+
+    assert [track.item_id for track in tracks] == [
+        "BV1gvm2zQEbs#44487148059",
+        "BV1gvm2zQEbs#44487411754",
+    ]
+    assert [track.position for track in tracks] == [1, 2]
+    assert [track.track_number for track in cast("list[Track]", tracks)] == [1, 2]
+    assert [track.name for track in tracks] == ["Vice City FM", "Flash FM"]
+    assert [track.duration for track in tracks] == [22137, 19646]
+    assert cast("Track", tracks[0]).artists[0].name == "来一瓶82年的拉菲好嘛"
+    assert await provider.get_playlist_tracks("video:BV1gvm2zQEbs", 1) == []
+
+
+async def test_video_playlist_tracks_paginate() -> None:
+    """More than 100 parts are split into pages with contiguous positions."""
+    view_data = multipart_video_view()
+    view_data["pages"] = [
+        {"cid": 1000 + index, "page": index, "part": f"Part {index}", "duration": 100 + index}
+        for index in range(1, 102)
+    ]
+    client = FakeClient(view_data=view_data)
+    provider, _ = await make_provider(client=client)
+
+    first = await provider.get_playlist_tracks("video:BV1gvm2zQEbs", 0)
+    second = await provider.get_playlist_tracks("video:BV1gvm2zQEbs", 1)
+
+    assert len(first) == constants.VIDEO_PLAYLIST_PAGE_SIZE
+    assert [track.position for track in first[:2]] == [1, 2]
+    assert first[-1].position == 100
+    assert [track.position for track in second] == [101]
+    assert second[0].item_id == "BV1gvm2zQEbs#1101"
+    assert second[0].name == "Part 101"
+
+
+async def test_get_video_playlist_rejects_invalid_id() -> None:
+    """A malformed ``video:`` id is reported as not found."""
+    provider, _ = await make_provider(client=FakeClient())
+
+    with pytest.raises(MediaNotFoundError):
+        await provider.get_playlist("video:not-a-bv")
 
 
 async def test_search_honours_search_limit_config() -> None:

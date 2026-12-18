@@ -48,11 +48,10 @@ jobs:
               /app/venv/bin/python -m pytest -q"
 
   # The provider is prepared for the community catalog of Music Assistant 2.11 and its
-  # releases are checked on that line, so the tests also have to pass there. 2.11 is in
-  # RC right now: switch the image to ghcr.io/music-assistant/server:2.11 after the
-  # release on 2026-12-16.
+  # releases are checked on that line, so the tests also have to pass there. Music
+  # Assistant 2.11 is the current stable line since 2026-12-16.
   tests-2-11:
-    name: tests (MA 2.11 RC)
+    name: tests (MA 2.11)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -61,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Lint and test (MA 2.11 RC)
+      - name: Lint and test (MA 2.11)
         shell: bash
         run: |
           docker run --rm \
@@ -69,7 +68,7 @@ jobs:
             -w /workspace \
             -e PYTHONDONTWRITEBYTECODE=1 \
             --entrypoint sh \
-            ghcr.io/music-assistant/server:2.11.0rc1 \
+            ghcr.io/music-assistant/server:2.11 \
             -c "set -eu
               /app/venv/bin/uv pip install -q --python /app/venv/bin/python \
                 ruff==0.15.22 mypy==2.3.0 codespell==2.4.3 \

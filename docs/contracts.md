@@ -229,6 +229,17 @@ class BilibiliProvider(MusicProvider):
 - 无 `dash` 或空 candidate → `UnplayableMediaError`。
 - 日志不得出现完整 URL。
 
+`search` / 多 P 视频规则：
+
+- 显式 `BSEASON:`、`UP:`、合集/UP 链接 → 播放列表；其余关键词 → 曲目。
+- 直接 `BV`/`av`/`https://www.bilibili.com/video/BV...`（MA 会把 `/` 换成空格）：
+  调 `view`；`pages > 1` 且请求了 `PLAYLIST` 时返回播放列表 `video:<bvid>`
+  （不返回平铺 Track）；单 P 或未请求 `PLAYLIST` 时返回单条 Track（播放第 1 P）。
+- 播放列表的分 P 曲目 `item_id = bvid#cid`，按 `pages` 顺序分页（每页 100），
+  标题取 `part`、`track_number = page`、时长取该 P 时长。
+- 关键词搜索、收藏夹和 UP 合集里一个视频仍是一条 Track（播放第 1 P），不预取 `view`；
+  收藏夹/合集不能嵌套播放列表。
+
 错误翻译：
 
 | 条件 | 异常 |

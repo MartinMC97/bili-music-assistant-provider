@@ -12,7 +12,7 @@
 | `mypy` strict（`disallow_untyped_defs` 等，`files = providers/bilibili + tests`） | mypy 2.3.0（官方 pin） | ✅ 0 errors |
 | `codespell` | 2.4.3（官方 pin） | ✅ 全绿 |
 | provider conventions（本地复刻官方 4 个脚本，见下） | `scripts/check_provider_conventions.py` | ✅ 全绿 |
-| `pytest`（离线，`tests/providers/bilibili/`） | pytest + pytest-asyncio | ✅ 234 passed, 1 skipped |
+| `pytest`（离线，`tests/providers/bilibili/`） | pytest + pytest-asyncio | ✅ 248 passed, 1 skipped |
 
 `provider conventions` 复刻了官方 pre-commit 里的四条规则：
 
@@ -53,7 +53,7 @@ python -m pytest -q
 ```
 
 CI（`.github/workflows/ci.yml`）在 `ghcr.io/music-assistant/server:2.10.16` 里执行同样的命令；
-`tests (MA 2.11 RC)` job 在 2.11 RC 镜像里再跑一遍，`catalog` job 调用社区目录的
+`tests (MA 2.11)` job 在 2.11 稳定版镜像里再跑一遍，`catalog` job 调用社区目录的
 `check-provider.yml`（manifest、requirements、load 检查），见 [MARKETPLACE.md](MARKETPLACE.md)。
 `.pre-commit-config.yaml` 提供本地 pre-commit 钩子。
 

@@ -44,8 +44,9 @@ Everything is explicit: a query that is not one of the forms below is an ordinar
 | Query | Result |
 |---|---|
 | `晴天 周杰伦` | Keyword search of the Bilibili video index → tracks (duration filter, de-duplication, sorted by play count). |
-| `BV1xx411c7mD` (a full 12-character BV id) | That video as one track. If it belongs to an UP collection, the collection is returned next to it. |
+| `BV1xx411c7mD` (a full 12-character BV id) | Single-part video: one track. Multi-part video: a playlist with one track per part (see below). If it belongs to an UP collection, the collection is returned next to it. |
 | `av170001` | The same by numeric `aid`. |
+| `https://www.bilibili.com/video/BV1xx411c7mD` | A pasted video URL, treated the same as the BV id. |
 | `BSEASON:7817533` (also `bseason:`) | The UP collection with that id, as a playlist. |
 | `https://space.bilibili.com/3546851714271831/lists/7817533?type=season` | The same, from a pasted collection link. The older `channel/collectiondetail?sid=<id>` link works too. |
 | `UP:3546851714271831` (or the UP's space URL `https://space.bilibili.com/3546851714271831`) | Every collection of that UP, as playlists. |
@@ -53,13 +54,25 @@ Everything is explicit: a query that is not one of the forms below is an ordinar
 Notes:
 
 - A bare number is never read as a collection id, so it cannot collide with a song title.
-- Multi-part videos are not expanded into one track per part yet; a video is one track.
+
+### Multi-part videos
+
+A multi-part video (多 P) looked up by BV/av id or a pasted video URL becomes a **playlist**
+named after the video: its parts are numbered tracks with their own titles and durations, and
+**Play all** queues every part in order. The parts remain ordinary tracks, so each one can be
+played on its own, added to the queue or favorited.
+
+- Single-part videos stay one track.
+- Keyword search, favorite folders and UP collections keep one track per video (the first
+  part); open the BV id or video URL to choose another part.
+- A favorite folder or collection cannot hold a playlist, so a multi-part video there stays
+  one track and plays the first part.
 
 ## Requirements
 
 | Component | Requirement |
 |---|---|
-| Music Assistant | 2.10.7 or newer. 2.10.16 is the current 2.10 release (security fix for the JSON library); 2.11 is scheduled for 2026-12-16. |
+| Music Assistant | 2.10.7 or newer. 2.11.0 is the current stable release (2026-12-16); 2.10.16 is the final 2.10 release. |
 | `music-assistant-models` | 1.1.205 or newer (bundled with Music Assistant) |
 | Development | Python 3.14 and Docker (the dev container provides Music Assistant and ffmpeg) |
 
@@ -217,12 +230,14 @@ Known limitations:
 ## Known limitations
 
 - No lyrics.
-- One track per video: multi-part videos are not expanded into one track per part yet.
+- Multi-part videos become a playlist only when looked up directly (BV/av id or video URL).
+  Keyword search, favorite folders and UP collections keep one track per video and play the
+  first part; open the playlist through the BV id/URL to choose another part.
 - No bangumi/OGV episodes; those entries are skipped in favorite folders.
 - Only UP collections are exposed: "series" lists are not supported, and full UP upload lists are
   blocked by Bilibili's anti-abuse limits (in practice rarely reachable).
-- Keyword search returns tracks only; playlists come from explicit collection queries and your
-  favorite folders.
+- Keyword search returns tracks only; playlists come from explicit collection/UP queries,
+  favorite folders and direct multi-part video lookups.
 - Bilibili audio (`au`) tracks usually offer a single bitrate, so FLAC/Dolby options only apply
   to video DASH streams.
 - Content availability and quality depend on region, account entitlements and Bilibili's
