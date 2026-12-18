@@ -43,9 +43,10 @@ Everything is explicit: a query that is not one of the forms below is an ordinar
 
 | Query | Result |
 |---|---|
-| `晴天 周杰伦` | Keyword search of the Bilibili video index → tracks (duration filter, de-duplication, sorted by play count). |
-| `BV1xx411c7mD` (a full 12-character BV id) | That video as one track. If it belongs to an UP collection, the collection is returned next to it. |
+| `晴天 周杰伦` | Keyword search of the Bilibili video index → single-part hits as tracks, multi-part hits as playlists (duration filter, de-duplication, sorted by play count; see below). |
+| `BV1xx411c7mD` (a full 12-character BV id) | Single-part video: one track. Multi-part video: a playlist with one track per part (see below). If it belongs to an UP collection, the collection is returned next to it. |
 | `av170001` | The same by numeric `aid`. |
+| `https://www.bilibili.com/video/BV1xx411c7mD` | A pasted video URL, treated the same as the BV id. |
 | `BSEASON:7817533` (also `bseason:`) | The UP collection with that id, as a playlist. |
 | `https://space.bilibili.com/3546851714271831/lists/7817533?type=season` | The same, from a pasted collection link. The older `channel/collectiondetail?sid=<id>` link works too. |
 | `UP:3546851714271831` (or the UP's space URL `https://space.bilibili.com/3546851714271831`) | Every collection of that UP, as playlists. |
@@ -53,13 +54,32 @@ Everything is explicit: a query that is not one of the forms below is an ordinar
 Notes:
 
 - A bare number is never read as a collection id, so it cannot collide with a song title.
-- Multi-part videos are not expanded into one track per part yet; a video is one track.
+
+### Multi-part videos
+
+A multi-part video (多 P) that appears in search becomes a **playlist** named after the video:
+its parts are numbered tracks with their own titles and durations, and **Play all** queues
+every part in order. The parts remain ordinary tracks, so each one can be played on its own,
+added to the queue or favorited.
+
+- Direct lookup (`BV`/`av` id or a pasted video URL) already fetches the view payload.
+  Keyword search inspects the cached view of each shortlisted hit to spot multi-part videos,
+  so its first search costs one cached view per hit; repeat searches are fast.
+- A Tracks-only search (or a direct lookup when only tracks are requested) keeps the
+  first-part single track. The 60–900 s keyword duration filter still applies to the video's
+  total duration, so very long compilations only show up via a direct BV/av/URL lookup.
+- Favorite folders, UP collections, recommendations, browse and the UP artist page keep one
+  first-part single track per video; they cannot nest a playlist. Open the playlist through
+  search to choose another part.
+- The UP artist page's Top tracks lists one first-part single per multi-part video seen for
+  that UP in the current session, ordered by the video's play count (ties keep their
+  first-seen order; unknown counts sort last; Bilibili blocks the UP upload listing).
 
 ## Requirements
 
 | Component | Requirement |
 |---|---|
-| Music Assistant | 2.10.7 or newer. 2.10.16 is the current 2.10 release (security fix for the JSON library); 2.11 is scheduled for 2026-12-16. |
+| Music Assistant | 2.10.7 or newer. 2.11.0 is the current stable release (2026-12-16); 2.10.16 is the final 2.10 release. |
 | `music-assistant-models` | 1.1.205 or newer (bundled with Music Assistant) |
 | Development | Python 3.14 and Docker (the dev container provides Music Assistant and ffmpeg) |
 
@@ -217,12 +237,18 @@ Known limitations:
 ## Known limitations
 
 - No lyrics.
-- One track per video: multi-part videos are not expanded into one track per part yet.
+- Multi-part videos are playlists only in search (direct lookup, and keyword search when
+  playlists are requested). Tracks-only search, favorite folders, UP collections,
+  recommendations/browse and the UP artist page keep one first-part single track per video;
+  open the playlist through search to choose another part.
+- UP owners are exposed as artists, but Bilibili blocks the UP upload listing: the artist page
+  lists one first-part single per multi-part video already fetched for that UP in the current
+  session (not the loose parts) and makes them playable, without extra requests.
 - No bangumi/OGV episodes; those entries are skipped in favorite folders.
 - Only UP collections are exposed: "series" lists are not supported, and full UP upload lists are
   blocked by Bilibili's anti-abuse limits (in practice rarely reachable).
-- Keyword search returns tracks only; playlists come from explicit collection queries and your
-  favorite folders.
+- Keyword search returns single-part tracks and multi-part playlists; playlists also come from
+  explicit collection/UP queries, favorite folders and direct multi-part video lookups.
 - Bilibili audio (`au`) tracks usually offer a single bitrate, so FLAC/Dolby options only apply
   to video DASH streams.
 - Content availability and quality depend on region, account entitlements and Bilibili's

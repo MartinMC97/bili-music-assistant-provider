@@ -5,11 +5,11 @@ This provider is prepared for the
 2.11. This page records how the listing works, what is needed to publish a release, and the state
 of the submission.
 
-> Status (2026-12-06): **listed.** Version `0.1.0` was admitted on 2026-12-05
+> Status (2026-12-18): **listed.** Version `0.1.0` was admitted on 2026-12-05
 > ([issue #116](https://github.com/music-assistant/community-catalog/issues/116),
 > [PR #117](https://github.com/music-assistant/community-catalog/pull/117)) and is offered on
-> the `2.11`, `beta` and `nightly` channels. Music Assistant 2.11 reaches stable on
-> 2026-12-16, which brings the listing to stable users.
+> the `2.11`, `beta` and `nightly` channels. Music Assistant 2.11.0 reached stable on
+> 2026-12-16, so the listing is now available to 2.11 stable servers.
 
 ## How the Marketplace works
 
@@ -47,7 +47,7 @@ More details:
 | Manifest | `type: music`, `stage: alpha`, `requirements: ["segno>=1.6.6"]`, `support_url`, `provides: ["artist", "track", "playlist"]` |
 | License | Apache-2.0; the repository is public and not archived |
 | Icon | `icon.svg` (270 bytes), accepted by the registry icon rules |
-| CI | `tests` on Music Assistant 2.10.15, `tests (MA 2.11 RC)` and the community catalog check job |
+| CI | `tests` on Music Assistant 2.10.16, `tests (MA 2.11)` and the community catalog check job |
 | First release | `v0.1.0`, a published (non-prerelease) GitHub release |
 
 The catalog check runs on every pull request through

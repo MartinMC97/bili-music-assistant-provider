@@ -124,6 +124,15 @@ COLLECTION_META_TTL: Final = 600
 UP_PROFILE_TTL: Final = 3600
 
 # ---------------------------------------------------------------------------
+# multi-part videos
+# ---------------------------------------------------------------------------
+#: Item ids of playlists representing a multi-part video, e.g. ``video:BV1...``.
+VIDEO_PLAYLIST_PREFIX: Final = "video:"
+
+#: Number of parts returned per page of a multi-part video playlist.
+VIDEO_PLAYLIST_PAGE_SIZE: Final = 100
+
+# ---------------------------------------------------------------------------
 # audio tracks (Bilibili 音频 / music)
 # ---------------------------------------------------------------------------
 #: Item ids of audio tracks, e.g. ``au:2533988`` (the id is the audio/music sid).

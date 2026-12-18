@@ -25,8 +25,10 @@ from bilibili.parsers import (
     parse_fav_folder,
     parse_fav_item,
     parse_music_center_item,
+    parse_page_track,
     parse_ranking_item,
     parse_search_item,
+    parse_video_playlist,
     parse_view,
     to_https,
 )
@@ -268,6 +270,96 @@ def test_parse_view_aid_only() -> None:
     assert track.duration == 12
     mapping = next(iter(track.provider_mappings))
     assert mapping.url == "https://www.bilibili.com/video/av80433022"
+
+
+def _multipart_view() -> dict[str, Any]:
+    """Return a two-part view payload for the multipart parser tests."""
+    return {
+        "bvid": "BV1gvm2zQEbs",
+        "aid": 117794091828147,
+        "title": "【2026年度最佳】全电台共69小时，双语字幕",  # noqa: RUF001 - Chinese test data
+        "pic": "//i0.hdslb.com/bfs/archive/cover.jpg",
+        "desc": "鸣谢：出品方",  # noqa: RUF001 - Chinese test data
+        "duration": 250285,
+        "pubdate": 1797475164,
+        "owner": {"mid": 102499809, "name": "来一瓶82年的拉菲好嘛"},
+        "stat": {"view": 12959},
+        "pages": [
+            {"cid": 44487148059, "page": 1, "part": "Vice City FM", "duration": 22137},
+            {"cid": 44487411754, "page": 2, "part": "Flash FM", "duration": 19646},
+        ],
+    }
+
+
+def test_parse_page_track() -> None:
+    """A page becomes a Track with its own cid, title, number and duration."""
+    data = _multipart_view()
+    base = parse_view(data, PROVIDER)
+
+    track = parse_page_track(data, data["pages"][1], base, PROVIDER)
+
+    assert track is not None
+    assert track.item_id == "BV1gvm2zQEbs#44487411754"
+    assert track.name == "Flash FM"
+    assert track.duration == 19646
+    assert track.track_number == 2
+    assert track.artists[0].name == "来一瓶82年的拉菲好嘛"
+    assert track.metadata.popularity == 12959
+    assert track.metadata.images is not None
+    assert track.metadata.images[0].path == "https://i0.hdslb.com/bfs/archive/cover.jpg"
+    assert track.metadata.links == {
+        MediaItemLink(
+            type=LinkType.WEBSITE,
+            url="https://www.bilibili.com/video/BV1gvm2zQEbs",
+        )
+    }
+    mapping = next(iter(track.provider_mappings))
+    assert mapping.item_id == "BV1gvm2zQEbs#44487411754"
+    assert mapping.url == "https://www.bilibili.com/video/BV1gvm2zQEbs"
+
+
+def test_parse_page_track_fallbacks() -> None:
+    """A page without a part label falls back to the video title and P number."""
+    data = _multipart_view()
+    base = parse_view(data, PROVIDER)
+    page = {"cid": 44487411754, "page": 2, "duration": 19646}
+
+    track = parse_page_track(data, page, base, PROVIDER)
+
+    assert track is not None
+    assert track.name.endswith(" P2")
+    assert parse_page_track(data, {"page": 1}, base, PROVIDER) is None
+
+
+def test_parse_video_playlist() -> None:
+    """A video view becomes a playlist holding the video's parts."""
+    data = _multipart_view()
+
+    playlist = parse_video_playlist(data, PROVIDER)
+
+    assert playlist is not None
+    assert playlist.item_id == "video:BV1gvm2zQEbs"
+    assert playlist.name == "【2026年度最佳】全电台共69小时，双语字幕"  # noqa: RUF001
+    assert playlist.owner == "来一瓶82年的拉菲好嘛"
+    assert playlist.is_editable is False
+    assert playlist.metadata.description == "鸣谢：出品方"  # noqa: RUF001
+    assert playlist.metadata.images is not None
+    assert playlist.metadata.images[0].path == "https://i0.hdslb.com/bfs/archive/cover.jpg"
+    assert playlist.metadata.links == {
+        MediaItemLink(
+            type=LinkType.WEBSITE,
+            url="https://www.bilibili.com/video/BV1gvm2zQEbs",
+        )
+    }
+    mapping = next(iter(playlist.provider_mappings))
+    assert mapping.item_id == "video:BV1gvm2zQEbs"
+    assert mapping.url == "https://www.bilibili.com/video/BV1gvm2zQEbs"
+
+
+def test_parse_video_playlist_invalid() -> None:
+    """A payload without a video id is not a playlist."""
+    assert parse_video_playlist(None, PROVIDER) is None
+    assert parse_video_playlist({"title": "no video"}, PROVIDER) is None
 
 
 # ---------------------------------------------------------------------------

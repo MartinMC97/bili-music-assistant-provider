@@ -206,6 +206,7 @@ class BilibiliProvider(MusicProvider):
     async def search(self, search_query, media_types, limit=5) -> SearchResults: ...
     async def get_track(self, prov_track_id: str) -> Track: ...
     async def get_artist(self, prov_artist_id: str) -> Artist: ...
+    async def get_artist_toptracks(self, prov_artist_id: str) -> list[Track]: ...
     async def get_stream_details(self, item_id, media_type) -> StreamDetails: ...
     async def get_library_playlists(self) -> AsyncGenerator[Playlist]: ...
     async def get_playlist(self, prov_playlist_id: str) -> Playlist: ...
@@ -228,6 +229,26 @@ class BilibiliProvider(MusicProvider):
 - `StreamDetails`：`HTTP`、`can_seek=True`、`allow_seek=True`、`expiration=clamp(deadline-now-60, 300, 7200)`、`extra_input_args=constants.FFMPEG_HEADERS`。
 - 无 `dash` 或空 candidate → `UnplayableMediaError`。
 - 日志不得出现完整 URL。
+
+`search` / 多 P 视频规则：
+
+- 显式 `BSEASON:`、`UP:`、合集/UP 链接 → 播放列表。
+- 直接 `BV`/`av`/`https://www.bilibili.com/video/BV...`（MA 会把 `/` 换成空格）：
+  调 `view`；`pages > 1` 且请求了 `PLAYLIST` 时返回播放列表 `video:<bvid>`
+  （不返回平铺 Track）；单 P 或未请求 `PLAYLIST` 时返回单条 Track（播放第 1 P）。
+- 关键词搜索：短名单候选（去重/时长过滤/按播放量排序后取 `limit` 条）在 `PLAYLIST`
+  被请求时逐条读缓存 `view`（并发上限 4、全局 3 请求/秒）判断 `pages > 1`：
+  多 P → 播放列表；单 P → 仅在请求了 `TRACK` 时作为 Track 返回；`view` 失败按单 P 处理。
+  只请求 `TRACK` 时不调 `view`，保持一条 Track/视频（首 P）。搜索时长过滤仍按视频总时长。
+- 播放列表的分 P 曲目 `item_id = bvid#cid`，按 `pages` 顺序分页（每页 100），
+  标题取 `part`、`track_number = page`、时长取该 P 时长。
+- 收藏夹、UP 合集、推荐/浏览、只筛 Tracks 的搜索以及艺人页里，一个多 P 视频只保留
+  一条首 P 单集 Track（`item_id = bvid`，播放第 1 P）；收藏夹/合集不能嵌套播放列表。
+- UP 主作为 `artist`：`_remember_artist_track` 跳过 `bvid#cid` 分 P；多 P 播放列表加载时
+  改为记住其首 P 单集（`_video_playlist_tracks`），关键词搜索命中多 P 时也记住其首 P 单集。
+  `get_artist_toptracks` 返回这些单集（不请求 B 站投稿列表，实测空间投稿接口 -352 风控），
+  按 `metadata.popularity` 降序（稳定排序：同播放量保持首次出现顺序，未知播放量排后），
+  让艺人页可播放；未知 UP 或重启后未重新加载曲目时为空。
 
 错误翻译：
 

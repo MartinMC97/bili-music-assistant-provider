@@ -31,6 +31,7 @@ from .constants import (
     COLLECTION_PLAYLIST_PREFIX,
     NOISE_PATTERNS,
     PROVIDER_DOMAIN,
+    VIDEO_PLAYLIST_PREFIX,
 )
 
 BILIBILI_WEB = "https://www.bilibili.com"
@@ -459,6 +460,103 @@ def parse_view(data: Any, provider_instance: str) -> Track:
         aid=aid,
         pubdate=data.get("pubdate"),
     )
+
+
+def parse_page_track(
+    data: dict[str, Any],
+    page: dict[str, Any],
+    base: Track,
+    provider_instance: str,
+) -> Track | None:
+    """
+    Convert one ``pages`` entry of a multi-part video into a Track.
+
+    ``base`` supplies the fields shared by all parts (artist, cover, popularity);
+    the page supplies its own cid, title, duration and page number.
+    """
+    cid = _cid_value(page.get("cid"))
+    bvid = _text(data.get("bvid"))
+    aid = data.get("aid")
+    if not cid or not (bvid or aid):
+        return None
+
+    item_id = f"{bvid}#{cid}" if bvid else f"av{_text(aid)}#{cid}"
+    page_number = _as_int(page.get("page")) or 0
+    part = _text(page.get("part"))
+    raw_title = part or (f"{base.name} P{page_number}" if page_number else base.name)
+    artist = base.artists[0] if base.artists else None
+    image = base.metadata.images[0] if base.metadata.images else None
+    track = _build_track(
+        item_id=item_id,
+        provider_instance=provider_instance,
+        raw_title=raw_title,
+        duration=page.get("duration") or base.duration,
+        author=artist.name if artist is not None else None,
+        mid=artist.item_id if artist is not None else None,
+        cover=image.path if image is not None else None,
+        popularity=base.metadata.popularity,
+        bvid=bvid,
+        aid=aid,
+        pubdate=data.get("pubdate"),
+    )
+    if part:
+        # Part titles are human-facing labels (e.g. "101. into the end");
+        # keep them instead of running the song-title noise cleanup.
+        track.name = part
+    if page_number:
+        track.track_number = page_number
+    if base.date_added is not None:
+        track.date_added = base.date_added
+    return track
+
+
+def parse_video_playlist(data: Any, provider_instance: str) -> Playlist | None:
+    """Convert a video view payload into a Playlist for a multi-part video."""
+    if not isinstance(data, dict):
+        return None
+    bvid = _text(data.get("bvid"))
+    if not bvid:
+        return None
+
+    raw_title = _text(data.get("title")) or bvid
+    name = extract_em_tags(raw_title) or raw_title
+    url = VIDEO_URL.format(video_id=bvid)
+    raw_owner = data.get("owner")
+    owner: dict[str, Any] = raw_owner if isinstance(raw_owner, dict) else {}
+    image = _image(data.get("pic"), provider_instance)
+    item_id = f"{VIDEO_PLAYLIST_PREFIX}{bvid}"
+    metadata = MediaItemMetadata(
+        description=_text(data.get("desc")) or None,
+        images=UniqueList([image]) if image is not None else None,
+        links={MediaItemLink(type=LinkType.WEBSITE, url=url)},
+        release_date=_from_timestamp(data.get("pubdate")),
+    )
+    return Playlist(
+        item_id=item_id,
+        provider=provider_instance,
+        name=name,
+        owner=_text(owner.get("name")),
+        is_editable=False,
+        metadata=metadata,
+        provider_mappings={
+            ProviderMapping(
+                item_id=item_id,
+                provider_domain=PROVIDER_DOMAIN,
+                provider_instance=provider_instance,
+                available=True,
+                url=url,
+            )
+        },
+    )
+
+
+def video_playlist_id(item_id: Any) -> str | None:
+    """Return the video id when *item_id* is a ``video:<bvid>`` playlist id."""
+    raw = str(item_id or "").strip()
+    if not raw.startswith(VIDEO_PLAYLIST_PREFIX):
+        return None
+    video_id = raw[len(VIDEO_PLAYLIST_PREFIX) :].strip()
+    return video_id or None
 
 
 def parse_fav_item(item: Any, provider_instance: str) -> Track | None:
