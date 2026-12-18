@@ -128,6 +128,7 @@ class FakeClient:
         *,
         search_items: list[dict[str, Any]] | None = None,
         view_data: dict[str, Any] | None = None,
+        view_data_by_bvid: dict[str, dict[str, Any]] | None = None,
         playurl_data: dict[str, Any] | None = None,
         fav_data: dict[str, Any] | None = None,
     ) -> None:
@@ -135,6 +136,7 @@ class FakeClient:
         self.credential = credential or BilibiliCredential()
         self.search_items = list(search_items or [])
         self.view_data = view_data or {}
+        self.view_data_by_bvid = dict(view_data_by_bvid or {})
         self.playurl_data = playurl_data or {}
         self.fav_data = fav_data or {"medias": [], "has_more": False}
         self.search_error: Exception | None = None
@@ -164,6 +166,9 @@ class FakeClient:
         self.view_calls += 1
         if self.view_error is not None:
             raise self.view_error
+        key = bvid if bvid is not None else f"av{aid}"
+        if key in self.view_data_by_bvid:
+            return self.view_data_by_bvid[key]
         return self.view_data
 
     async def playurl(
@@ -750,7 +755,7 @@ async def test_get_video_playlist_rejects_invalid_id() -> None:
 
 
 async def test_artist_top_tracks_uses_tracks_seen_in_session() -> None:
-    """Opening an UP owner's artist page can play the parts that were just fetched."""
+    """Artist top tracks keep one first-part single per multi-part video."""
     client = FakeClient(view_data=multipart_video_view())
     provider, _ = await make_provider(client=client)
 
@@ -759,13 +764,110 @@ async def test_artist_top_tracks_uses_tracks_seen_in_session() -> None:
     await provider.get_playlist_tracks("video:BV1gvm2zQEbs", 0)
     tracks = await provider.get_artist_toptracks("102499809")
 
-    assert [track.item_id for track in tracks] == [
-        "BV1gvm2zQEbs#44487148059",
-        "BV1gvm2zQEbs#44487411754",
+    assert [track.item_id for track in tracks] == ["BV1gvm2zQEbs"]
+    assert tracks[0].name == "2026年度最佳全电台共69小时"
+    assert tracks[0].duration == 22137
+    # A part fetched on its own is never listed as a separate artist track.
+    part = await provider.get_track("BV1gvm2zQEbs#44487411754")
+    assert part.name == "Flash FM"
+    assert [track.item_id for track in await provider.get_artist_toptracks("102499809")] == [
+        "BV1gvm2zQEbs"
     ]
-    assert [track.name for track in tracks] == ["Vice City FM", "Flash FM"]
     assert await provider.get_artist_toptracks("999999") == []
     assert await provider.get_artist_toptracks("") == []
+
+
+def single_part_video_view() -> dict[str, Any]:
+    """Build a one-part view payload."""
+    return {
+        "bvid": "BV1GJ411x7h7",
+        "aid": 80433022,
+        "title": "Never Gonna Give You Up - Rick Astley",
+        "pic": "//i0.hdslb.com/bfs/archive/cover.jpg",
+        "duration": 213,
+        "pubdate": 1,
+        "owner": {"mid": 486906719, "name": "索尼音乐中国"},
+        "stat": {"view": 107691045},
+        "pages": [{"cid": 111, "page": 1, "part": "MV", "duration": 213}],
+    }
+
+
+def keyword_search_fixture() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Return search hits and the view payloads used for multi-part detection."""
+    items = [
+        search_item(
+            "BV1gvm2zQEbs", "全电台合集", "来一瓶82年的拉菲好嘛", "10:00", 500, "102499809"
+        ),
+        search_item(
+            "BV1GJ411x7h7", "Never Gonna Give You Up", "索尼音乐中国", "3:33", 100, "486906719"
+        ),
+    ]
+    views = {
+        "BV1gvm2zQEbs": multipart_video_view(),
+        "BV1GJ411x7h7": single_part_video_view(),
+    }
+    return items, views
+
+
+async def test_keyword_search_multipart_becomes_playlist() -> None:
+    """A multi-part keyword hit is returned as a playlist, single hits as tracks."""
+    items, views = keyword_search_fixture()
+    client = FakeClient(search_items=items, view_data_by_bvid=views)
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search("合集", [MediaType.TRACK, MediaType.PLAYLIST], limit=5)
+
+    assert [track.item_id for track in result.tracks] == ["BV1GJ411x7h7"]
+    assert [playlist.item_id for playlist in result.playlists] == ["video:BV1gvm2zQEbs"]
+    assert client.view_calls == 2
+    # The artist page remembers the first-part single, not the loose parts.
+    artist_tracks = await provider.get_artist_toptracks("102499809")
+    assert [track.item_id for track in artist_tracks] == ["BV1gvm2zQEbs"]
+
+
+async def test_keyword_search_playlists_only_keeps_multipart_only() -> None:
+    """Playlist-only keyword search returns the multi-part playlist and no tracks."""
+    items, views = keyword_search_fixture()
+    client = FakeClient(search_items=items, view_data_by_bvid=views)
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search("合集", [MediaType.PLAYLIST], limit=5)
+
+    assert list(result.tracks) == []
+    assert [playlist.item_id for playlist in result.playlists] == ["video:BV1gvm2zQEbs"]
+
+
+async def test_keyword_search_tracks_only_skips_view_checks() -> None:
+    """A tracks-only keyword search keeps its old single-track behaviour."""
+    items, views = keyword_search_fixture()
+    client = FakeClient(search_items=items, view_data_by_bvid=views)
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search("合集", [MediaType.TRACK], limit=5)
+
+    assert [track.item_id for track in result.tracks] == [
+        "BV1gvm2zQEbs",
+        "BV1GJ411x7h7",
+    ]
+    assert list(result.playlists) == []
+    assert client.view_calls == 0
+
+
+async def test_keyword_search_falls_back_when_view_fails() -> None:
+    """A failed view lookup keeps the keyword hit as a single track."""
+    items, _ = keyword_search_fixture()
+    client = FakeClient(search_items=items)
+    client.view_error = BiliApiError(-352, "risk control", "/view")
+    provider, _ = await make_provider(client=client)
+
+    result = await provider.search("合集", [MediaType.TRACK, MediaType.PLAYLIST], limit=5)
+
+    assert [track.item_id for track in result.tracks] == [
+        "BV1gvm2zQEbs",
+        "BV1GJ411x7h7",
+    ]
+    assert list(result.playlists) == []
+    assert client.view_calls == 2
 
 
 async def test_search_honours_search_limit_config() -> None:

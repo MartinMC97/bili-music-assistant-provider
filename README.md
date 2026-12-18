@@ -43,7 +43,7 @@ Everything is explicit: a query that is not one of the forms below is an ordinar
 
 | Query | Result |
 |---|---|
-| `晴天 周杰伦` | Keyword search of the Bilibili video index → tracks (duration filter, de-duplication, sorted by play count). |
+| `晴天 周杰伦` | Keyword search of the Bilibili video index → single-part hits as tracks, multi-part hits as playlists (duration filter, de-duplication, sorted by play count; see below). |
 | `BV1xx411c7mD` (a full 12-character BV id) | Single-part video: one track. Multi-part video: a playlist with one track per part (see below). If it belongs to an UP collection, the collection is returned next to it. |
 | `av170001` | The same by numeric `aid`. |
 | `https://www.bilibili.com/video/BV1xx411c7mD` | A pasted video URL, treated the same as the BV id. |
@@ -57,16 +57,22 @@ Notes:
 
 ### Multi-part videos
 
-A multi-part video (多 P) looked up by BV/av id or a pasted video URL becomes a **playlist**
-named after the video: its parts are numbered tracks with their own titles and durations, and
-**Play all** queues every part in order. The parts remain ordinary tracks, so each one can be
-played on its own, added to the queue or favorited.
+A multi-part video (多 P) that appears in search becomes a **playlist** named after the video:
+its parts are numbered tracks with their own titles and durations, and **Play all** queues
+every part in order. The parts remain ordinary tracks, so each one can be played on its own,
+added to the queue or favorited.
 
-- Single-part videos stay one track.
-- Keyword search, favorite folders and UP collections keep one track per video (the first
-  part); open the BV id or video URL to choose another part.
-- A favorite folder or collection cannot hold a playlist, so a multi-part video there stays
-  one track and plays the first part.
+- Direct lookup (`BV`/`av` id or a pasted video URL) already fetches the view payload.
+  Keyword search inspects the cached view of each shortlisted hit to spot multi-part videos,
+  so its first search costs one cached view per hit; repeat searches are fast.
+- A Tracks-only search (or a direct lookup when only tracks are requested) keeps the
+  first-part single track. The 60–900 s keyword duration filter still applies to the video's
+  total duration, so very long compilations only show up via a direct BV/av/URL lookup.
+- Favorite folders, UP collections, recommendations, browse and the UP artist page keep one
+  first-part single track per video; they cannot nest a playlist. Open the playlist through
+  search to choose another part.
+- The UP artist page's Top tracks lists one first-part single per multi-part video seen for
+  that UP in the current session (Bilibili blocks the UP upload listing).
 
 ## Requirements
 
@@ -230,17 +236,18 @@ Known limitations:
 ## Known limitations
 
 - No lyrics.
-- Multi-part videos become a playlist only when looked up directly (BV/av id or video URL).
-  Keyword search, favorite folders and UP collections keep one track per video and play the
-  first part; open the playlist through the BV id/URL to choose another part.
+- Multi-part videos are playlists only in search (direct lookup, and keyword search when
+  playlists are requested). Tracks-only search, favorite folders, UP collections,
+  recommendations/browse and the UP artist page keep one first-part single track per video;
+  open the playlist through search to choose another part.
 - UP owners are exposed as artists, but Bilibili blocks the UP upload listing: the artist page
-  only lists the tracks already fetched for that UP in the current session (e.g. the parts of
-  the video you just opened) and makes them playable, without extra requests.
+  lists one first-part single per multi-part video already fetched for that UP in the current
+  session (not the loose parts) and makes them playable, without extra requests.
 - No bangumi/OGV episodes; those entries are skipped in favorite folders.
 - Only UP collections are exposed: "series" lists are not supported, and full UP upload lists are
   blocked by Bilibili's anti-abuse limits (in practice rarely reachable).
-- Keyword search returns tracks only; playlists come from explicit collection/UP queries,
-  favorite folders and direct multi-part video lookups.
+- Keyword search returns single-part tracks and multi-part playlists; playlists also come from
+  explicit collection/UP queries, favorite folders and direct multi-part video lookups.
 - Bilibili audio (`au`) tracks usually offer a single bitrate, so FLAC/Dolby options only apply
   to video DASH streams.
 - Content availability and quality depend on region, account entitlements and Bilibili's

@@ -11,6 +11,7 @@ them into the Music Assistant provider API.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from collections.abc import AsyncGenerator, Iterable, Sequence
@@ -72,6 +73,9 @@ SUPPORTED_FEATURES = {
 
 #: Remember at most this many tracks per UP owner for its artist page.
 _ARTIST_TRACKS_MAX: Final = 200
+
+#: How many search hits may be inspected concurrently for multi-part detection.
+_MULTIPART_VIEW_CONCURRENCY: Final = 4
 
 #: Bilibili video id: ``BV`` + 10 case-sensitive characters, or ``av<aid>``.
 _VIDEO_ID_RE: Final = re.compile(r"(?:BV[0-9A-Za-z]{10}|av\d+)", re.IGNORECASE)
@@ -139,6 +143,14 @@ def _video_id_from_query(query: str) -> str | None:
     normalised = text.replace("/", " ").replace("'", "")
     match = _VIDEO_URL_RE.search(normalised)
     return match.group(1) if match else None
+
+
+def _pages_of(data: Any) -> list[dict[str, Any]]:
+    """Return the valid page entries of a view payload."""
+    pages = data.get("pages") if isinstance(data, dict) else None
+    if not isinstance(pages, list):
+        return []
+    return [page for page in pages if isinstance(page, dict)]
 
 
 def _host(url: str) -> str:
@@ -512,9 +524,9 @@ class BilibiliProvider(MusicProvider):
             if MediaType.TRACK not in media_types and MediaType.PLAYLIST not in media_types:
                 return SearchResults()
             return await self._search_video_id(video_id, media_types)
-        if MediaType.TRACK not in media_types:
+        if MediaType.TRACK not in media_types and MediaType.PLAYLIST not in media_types:
             return SearchResults()
-        return await self._search_keyword(query, limit)
+        return await self._search_keyword(query, limit, media_types)
 
     async def get_track(self, prov_track_id: str) -> Track:
         """Return full details for a ``bvid`` / ``bvid#cid`` / ``au:<id>`` track id."""
@@ -1035,6 +1047,10 @@ class BilibiliProvider(MusicProvider):
         item_id = str(track.item_id or "").strip()
         if not item_id:
             return
+        # Part tracks are only reachable from the search-opened playlist; outside
+        # of it a multi-part video is represented by its first-part single track.
+        if "#" in item_id:
+            return
         for artist in track.artists or ():
             artist_id = str(getattr(artist, "item_id", "") or "").strip()
             if not artist_id:
@@ -1177,9 +1193,18 @@ class BilibiliProvider(MusicProvider):
             base = parsers.parse_view(data, self.instance_id)
         except ValueError as err:
             raise MediaNotFoundError(f"Bilibili video {video_id} has no usable metadata") from err
-        pages = [
-            page_data for page_data in (data.get("pages") or []) if isinstance(page_data, dict)
-        ]
+        # Remember the video as its first-part single track, not as loose parts:
+        # outside the search-opened playlist a multi-part video is one track.
+        single_id = str(data.get("bvid") or "").strip()
+        if not single_id:
+            aid = _as_int(data.get("aid"), 0)
+            single_id = f"av{aid}" if aid else ""
+        if single_id:
+            base.item_id = single_id
+            for mapping in base.provider_mappings:
+                mapping.item_id = single_id
+            self._remember_artist_names([base])
+        pages = _pages_of(data)
         start = max(int(page), 0) * constants.VIDEO_PLAYLIST_PAGE_SIZE
         selected = pages[start : start + constants.VIDEO_PLAYLIST_PAGE_SIZE]
         tracks: list[Track] = []
@@ -1246,10 +1271,7 @@ class BilibiliProvider(MusicProvider):
         playlists: list[Playlist] = []
         tracks: list[Track] = [track] if MediaType.TRACK in media_types else []
         if MediaType.PLAYLIST in media_types:
-            pages = data.get("pages")
-            is_multipart = (
-                isinstance(pages, list) and sum(1 for page in pages if isinstance(page, dict)) > 1
-            )
+            is_multipart = len(_pages_of(data)) > 1
             if is_multipart:
                 playlist = parsers.parse_video_playlist(data, self.instance_id)
                 if playlist is not None:
@@ -1266,8 +1288,13 @@ class BilibiliProvider(MusicProvider):
                     playlists.append(collection)
         return SearchResults(tracks=tracks, playlists=playlists)
 
-    async def _search_keyword(self, query: str, limit: int) -> SearchResults:
-        """Search the Bilibili video index and map the hits to tracks."""
+    async def _search_keyword(
+        self,
+        query: str,
+        limit: int,
+        media_types: list[MediaType],
+    ) -> SearchResults:
+        """Search the Bilibili video index and map the hits to tracks and playlists."""
         search_cap = self._config_int(constants.CONF_SEARCH_LIMIT, constants.DEFAULT_SEARCH_LIMIT)
         if search_cap <= 0:
             search_cap = constants.DEFAULT_SEARCH_LIMIT
@@ -1293,9 +1320,41 @@ class BilibiliProvider(MusicProvider):
 
         tracks = self._dedupe_tracks(tracks)
         tracks.sort(key=_popularity, reverse=True)
-        tracks = tracks[:wanted]
-        self._remember_artist_names(tracks)
-        return SearchResults(tracks=tracks)
+        candidates = tracks[:wanted]
+        want_playlists = MediaType.PLAYLIST in media_types
+        want_tracks = MediaType.TRACK in media_types
+        if not want_playlists:
+            self._remember_artist_names(candidates)
+            return SearchResults(tracks=candidates)
+
+        # The keyword index does not reveal the number of parts, so inspect the
+        # cached view of the shortlisted hits to spot multi-part videos.
+        semaphore = asyncio.Semaphore(_MULTIPART_VIEW_CONCURRENCY)
+
+        async def _classify(track: Track) -> tuple[Track, Playlist | None]:
+            async with semaphore:
+                try:
+                    data = await self._view(track.item_id)
+                except MusicAssistantError as err:
+                    self.logger.debug("Could not inspect search hit %s: %s", track.item_id, err)
+                    return track, None
+            if len(_pages_of(data)) <= 1:
+                return track, None
+            return track, parsers.parse_video_playlist(data, self.instance_id)
+
+        classified = await asyncio.gather(*(_classify(track) for track in candidates))
+        result_tracks: list[Track] = []
+        playlists: list[Playlist] = []
+        remembered: list[Track] = []
+        for track, playlist in classified:
+            # Artist pages always show the first-part single, never loose parts.
+            remembered.append(track)
+            if playlist is not None:
+                playlists.append(playlist)
+            elif want_tracks:
+                result_tracks.append(track)
+        self._remember_artist_names(remembered)
+        return SearchResults(tracks=result_tracks, playlists=playlists)
 
     async def _select_playable_url(self, stream: AudioStream) -> str:
         """Probe the primary URL and its backups, falling back to the primary."""
